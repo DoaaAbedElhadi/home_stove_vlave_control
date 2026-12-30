@@ -6,12 +6,14 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
-- Recorded Doaa's pin answers in `plans/stove-valve-control.plan.md`.
-- Display 3: clock `Y3`, data `Y4`.
-- Sensor 1: chip select `X5`, SO `X7`, SCK `X6`.
-- Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`.
-- Marked third display pins and the SPI wire check as answered.
-- Left these open: measured travel, calibration, button test.
+- Added `docs/sensor-check.md`.
+- Recovered `temp_sens.py` was read and left unchanged.
+- Live decode is MAX6675-style, not MAX31865. The MAX31865 line is only a comment.
+- The live bit math does not match the MAX6675 sheet: fault uses D0, then `>> 2`, then `* 0.25`. The sheet uses D2 for open, then D14–D3, then `* 0.25`.
+- A new module is needed later if the board must follow the MAX6675 sheet. It was not written in this step.
+- The MAX6675 sheet gives no user calibration method. The note gives a project check with another thermometer.
+- Sensor 1 is installed. Sensor 2 and the spare 200 mm probe can be tested offline. A check of one does not prove the other.
+- Left these open: measured travel, the live sensor check, button test.
 - Did not write to the physical pyboard. Did not run the valve.
 
 ## What `boot.py` does
@@ -88,7 +90,7 @@ Still in `recovered-pyboard/`:
 
 Do not write these files to the board yet. Do not run the valve.
 
-This step only recorded Doaa's display 3 pins and sensor SPI pins in the plan. It did not write to the pyboard. It did not probe the live board.
+This step only wrote `docs/sensor-check.md`. It did not write to the pyboard. It did not probe the live board. The sensor check in that note was not run.
 
 When a later session is allowed to copy files to the board:
 
