@@ -1,0 +1,182 @@
+# Unit tests for set temperature. These run without the pyboard.
+
+import os
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CONTROLLER = os.path.join(ROOT, 'controller')
+if CONTROLLER not in sys.path:
+    sys.path.insert(0, CONTROLLER)
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from fakes import FakeDisplay, FakePin, FakeSleep
+from tmp_set import TMPSET, SetTempControl
+from config import config
+
+
+class SetTempFileTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.folder.name, 'set_temp.txt')
+        self.display = FakeDisplay()
+        self.sleep = FakeSleep()
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def make_control(self):
+        return SetTempControl(
+            path=self.path,
+            display=self.display,
+            sleep_fn=self.sleep,
+        )
+
+    def write_file(self, text):
+        handle = open(self.path, 'w')
+        handle.write(text)
+        handle.close()
+
+    def read_file(self):
+        handle = open(self.path, 'r')
+        try:
+            return handle.read()
+        finally:
+            handle.close()
+
+    def test_empty_file_starts_at_75_and_blinks_3_times(self):
+        self.write_file('')
+        control = self.make_control()
+        self.assertEqual(control.set_temp, 75)
+        self.assertEqual(self.display.blink_texts(), ['75', '75', '75'])
+        self.assertEqual(self.read_file().strip(), '75')
+
+    def test_missing_file_starts_at_75_and_blinks_3_times(self):
+        control = self.make_control()
+        self.assertEqual(control.set_temp, 75)
+        self.assertEqual(self.display.blink_texts(), ['75', '75', '75'])
+
+    def test_saved_value_is_read_on_start(self):
+        self.write_file('82\n')
+        control = self.make_control()
+        self.assertEqual(control.set_temp, 82)
+        self.assertEqual(self.display.blink_texts(), [])
+        self.assertEqual(self.display.shown[-1], '82')
+
+    def test_saved_value_above_99_blinks_hi_and_returns_to_99(self):
+        self.write_file('120')
+        control = self.make_control()
+        self.assertEqual(control.set_temp, 99)
+        self.assertEqual(self.display.blink_texts(), ['HI', 'HI', 'HI'])
+        self.assertEqual(self.read_file().strip(), '99')
+
+    def test_saved_value_below_55_blinks_lo_and_returns_to_55(self):
+        self.write_file('40')
+        control = self.make_control()
+        self.assertEqual(control.set_temp, 55)
+        self.assertEqual(self.display.blink_texts(), ['LO', 'LO', 'LO'])
+        self.assertEqual(self.read_file().strip(), '55')
+
+
+class SetTempButtonTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.folder.name, 'set_temp.txt')
+        handle = open(self.path, 'w')
+        handle.write('75\n')
+        handle.close()
+        self.display = FakeDisplay()
+        self.sleep = FakeSleep()
+        self.plus = FakePin(0)
+        self.minus = FakePin(0)
+        self.tmp = TMPSET(
+            plus=self.plus,
+            minus=self.minus,
+            display=self.display,
+            path=self.path,
+            sleep_fn=self.sleep,
+            start_thread=False,
+        )
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def press_and_release(self, pin):
+        pin.press()
+        value = self.tmp.get_temp()
+        pin.release()
+        self.tmp.get_temp()
+        return value
+
+    def test_plus_raises_set_temp_and_saves(self):
+        value = self.press_and_release(self.plus)
+        self.assertEqual(value, 76)
+        handle = open(self.path, 'r')
+        saved = handle.read().strip()
+        handle.close()
+        self.assertEqual(saved, '76')
+        self.assertEqual(self.display.shown[-1], '76')
+
+    def test_minus_lowers_set_temp_and_saves(self):
+        value = self.press_and_release(self.minus)
+        self.assertEqual(value, 74)
+        handle = open(self.path, 'r')
+        saved = handle.read().strip()
+        handle.close()
+        self.assertEqual(saved, '74')
+
+    def test_hold_plus_steps_only_once(self):
+        self.plus.press()
+        self.assertEqual(self.tmp.get_temp(), 76)
+        self.assertEqual(self.tmp.get_temp(), 76)
+        self.plus.release()
+        self.tmp.get_temp()
+
+    def test_above_99_blinks_hi_3_times_and_returns_to_99(self):
+        self.tmp.control.set_temp = 99
+        self.tmp.control.show_temp()
+        self.display.shown = []
+        value = self.press_and_release(self.plus)
+        self.assertEqual(value, 99)
+        self.assertEqual(self.display.blink_texts(), ['HI', 'HI', 'HI'])
+        self.assertEqual(self.tmp.get_temp(), 99)
+
+    def test_below_55_blinks_lo_3_times_and_returns_to_55(self):
+        self.tmp.control.set_temp = 55
+        self.tmp.control.show_temp()
+        self.display.shown = []
+        value = self.press_and_release(self.minus)
+        self.assertEqual(value, 55)
+        self.assertEqual(self.display.blink_texts(), ['LO', 'LO', 'LO'])
+        self.assertEqual(self.tmp.get_temp(), 55)
+
+    def test_set_temp_stays_between_55_and_99(self):
+        self.tmp.control.set_temp = 55
+        self.press_and_release(self.minus)
+        self.assertEqual(self.tmp.control.set_temp, 55)
+        self.tmp.control.set_temp = 99
+        self.press_and_release(self.plus)
+        self.assertEqual(self.tmp.control.set_temp, 99)
+
+
+class SetTempPinTest(unittest.TestCase):
+    def test_plus_minus_and_display_3_pins(self):
+        self.assertEqual(TMPSET.PLUS_PIN, 'Y11')
+        self.assertEqual(TMPSET.MINUS_PIN, 'Y12')
+        self.assertEqual(TMPSET.DISPLAY_CLK, 'Y3')
+        self.assertEqual(TMPSET.DISPLAY_DIO, 'Y4')
+        self.assertEqual(config.tmp_set.plus_pin, 'Y11')
+        self.assertEqual(config.tmp_set.minus_pin, 'Y12')
+        self.assertEqual(config.tmp_set.display_clk, 'Y3')
+        self.assertEqual(config.tmp_set.display_dio, 'Y4')
+        self.assertEqual(config.tmp_set.set_temp_file, 'set_temp.txt')
+        self.assertEqual(config.tmp_set.min, 55)
+        self.assertEqual(config.tmp_set.max, 99)
+        self.assertEqual(config.tmp_set.default, 75)
+        self.assertEqual(config.tmp_set.wrn_blk_times, 3)
+
+
+if __name__ == '__main__':
+    unittest.main()
