@@ -50,33 +50,33 @@ class SetTempFileTest(unittest.TestCase):
         self.write_file('')
         control = self.make_control()
         self.assertEqual(control.set_temp, 75)
-        self.assertEqual(self.display.blink_texts(), ['75', '75', '75'])
+        self.assertEqual(self.display.blink_texts(), ['75 1', '75 1', '75 1'])
         self.assertEqual(self.read_file().strip(), '75')
 
     def test_missing_file_starts_at_75_and_blinks_3_times(self):
         control = self.make_control()
         self.assertEqual(control.set_temp, 75)
-        self.assertEqual(self.display.blink_texts(), ['75', '75', '75'])
+        self.assertEqual(self.display.blink_texts(), ['75 1', '75 1', '75 1'])
 
     def test_saved_value_is_read_on_start(self):
         self.write_file('82\n')
         control = self.make_control()
         self.assertEqual(control.set_temp, 82)
         self.assertEqual(self.display.blink_texts(), [])
-        self.assertEqual(self.display.shown[-1], '82')
+        self.assertEqual(self.display.shown[-1], '82 1')
 
     def test_saved_value_above_99_blinks_hi_and_returns_to_99(self):
         self.write_file('120')
         control = self.make_control()
         self.assertEqual(control.set_temp, 99)
-        self.assertEqual(self.display.blink_texts(), ['HI', 'HI', 'HI'])
+        self.assertEqual(self.display.blink_texts(), ['HI 1', 'HI 1', 'HI 1'])
         self.assertEqual(self.read_file().strip(), '99')
 
     def test_saved_value_below_55_blinks_lo_and_returns_to_55(self):
         self.write_file('40')
         control = self.make_control()
         self.assertEqual(control.set_temp, 55)
-        self.assertEqual(self.display.blink_texts(), ['LO', 'LO', 'LO'])
+        self.assertEqual(self.display.blink_texts(), ['LO 1', 'LO 1', 'LO 1'])
         self.assertEqual(self.read_file().strip(), '55')
 
 
@@ -119,7 +119,7 @@ class SetTempButtonTest(unittest.TestCase):
         saved = handle.read().strip()
         handle.close()
         self.assertEqual(saved, '76')
-        self.assertEqual(self.display.shown[-1], '76')
+        self.assertEqual(self.display.shown[-1], '76 1')
 
     def test_minus_lowers_set_temp_and_saves(self):
         value = self.press_and_release(self.minus)
@@ -159,7 +159,7 @@ class SetTempButtonTest(unittest.TestCase):
         self.display.shown = []
         value = self.press_and_release(self.plus)
         self.assertEqual(value, 99)
-        self.assertEqual(self.display.blink_texts(), ['HI', 'HI', 'HI'])
+        self.assertEqual(self.display.blink_texts(), ['HI 1', 'HI 1', 'HI 1'])
         self.assertEqual(self.tmp.get_temp(), 99)
 
     def test_below_55_blinks_lo_3_times_and_returns_to_55(self):
@@ -168,7 +168,7 @@ class SetTempButtonTest(unittest.TestCase):
         self.display.shown = []
         value = self.press_and_release(self.minus)
         self.assertEqual(value, 55)
-        self.assertEqual(self.display.blink_texts(), ['LO', 'LO', 'LO'])
+        self.assertEqual(self.display.blink_texts(), ['LO 1', 'LO 1', 'LO 1'])
         self.assertEqual(self.tmp.get_temp(), 55)
 
     def test_set_temp_stays_between_55_and_99(self):
@@ -178,6 +178,27 @@ class SetTempButtonTest(unittest.TestCase):
         self.tmp.control.set_temp = 99
         self.press_and_release(self.plus)
         self.assertEqual(self.tmp.control.set_temp, 99)
+
+    def test_hi_and_lo_blink_3_times_with_half_second_gap(self):
+        self.tmp.control.set_temp = 99
+        self.tmp.control.show_temp()
+        self.display.shown = []
+        self.sleep.calls = []
+        self.assertEqual(self.tmp.control.change(1), 99)
+        self.assertEqual(self.display.blink_texts(), ['HI 1', 'HI 1', 'HI 1'])
+        self.assertEqual(self.display.shown[:6], ['HI 1', '', 'HI 1', '', 'HI 1', ''])
+        self.assertEqual(self.sleep.calls, [0.5, 0.5, 0.5, 0.5, 0.5, 0.5])
+        self.assertEqual(self.display.shown[-1], '99 1')
+
+        self.tmp.control.set_temp = 55
+        self.tmp.control.show_temp()
+        self.display.shown = []
+        self.sleep.calls = []
+        self.assertEqual(self.tmp.control.change(-1), 55)
+        self.assertEqual(self.display.blink_texts(), ['LO 1', 'LO 1', 'LO 1'])
+        self.assertEqual(self.display.shown[:6], ['LO 1', '', 'LO 1', '', 'LO 1', ''])
+        self.assertEqual(self.sleep.calls, [0.5, 0.5, 0.5, 0.5, 0.5, 0.5])
+        self.assertEqual(self.display.shown[-1], '55 1')
 
 
 class SetTempPinTest(unittest.TestCase):
@@ -195,8 +216,71 @@ class SetTempPinTest(unittest.TestCase):
         self.assertEqual(config.tmp_set.max, 99)
         self.assertEqual(config.tmp_set.default, 75)
         self.assertEqual(config.tmp_set.wrn_blk_times, 3)
+        self.assertEqual(config.tmp_set.wrn_blk_delay, 0.5)
         self.assertEqual(config.tmp_set.hold_delay, 0.6)
         self.assertEqual(config.tmp_set.hold_repeat, 0.2)
+
+
+class SetTempDisplayTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.folder.name, 'set_temp.txt')
+        handle = open(self.path, 'w')
+        handle.write('75\n')
+        handle.close()
+        self.display = FakeDisplay()
+        self.sleep = FakeSleep()
+        self.control = SetTempControl(
+            path=self.path,
+            display=self.display,
+            sleep_fn=self.sleep,
+        )
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def test_set_temp_uses_two_digits_third_off_mode_on_right(self):
+        shown = self.display.shown[-1]
+        self.assertEqual(shown, '75 1')
+        self.assertEqual(len(shown), 4)
+        self.assertEqual(shown[:2], '75')
+        self.assertEqual(shown[2], ' ')
+        self.assertEqual(shown[3], '1')
+
+    def test_mode_2_shows_2_on_the_rightmost_digit(self):
+        self.control.set_mode(2)
+        shown = self.display.shown[-1]
+        self.assertEqual(shown, '75 2')
+        self.assertEqual(shown[:2], '75')
+        self.assertEqual(shown[2], ' ')
+        self.assertEqual(shown[3], '2')
+
+    def test_mode_1_shows_1_on_the_rightmost_digit(self):
+        self.control.set_mode(2)
+        self.control.set_mode(1)
+        shown = self.display.shown[-1]
+        self.assertEqual(shown, '75 1')
+        self.assertEqual(shown[3], '1')
+
+    def test_hi_and_lo_keep_third_digit_off_and_mode_on_right(self):
+        self.control.set_temp = 99
+        self.control.change(1)
+        self.assertEqual(self.display.blink_texts(), ['HI 1', 'HI 1', 'HI 1'])
+        self.assertEqual(self.display.shown[-1], '99 1')
+        self.control.set_mode(2)
+        self.control.set_temp = 55
+        self.control.change(-1)
+        self.assertEqual(self.display.blink_texts()[-3:], ['LO 2', 'LO 2', 'LO 2'])
+        self.assertEqual(self.display.shown[-1], '55 2')
+
+    def test_main_updates_green_display_mode_from_x1(self):
+        path = os.path.join(CONTROLLER, 'main.py')
+        handle = open(path, 'r')
+        source = handle.read()
+        handle.close()
+        self.assertIn('self.tmp_set.set_mode(Main.MODE.value() + 1)', source)
+        self.assertIn('self.tmp_set.set_mode(DISPLAY.ACTIVE_SENSORS)', source)
+        self.assertIn("Pin(Pin.board.X1, Pin.IN)", source)
 
 
 if __name__ == '__main__':

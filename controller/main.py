@@ -4,6 +4,7 @@
 # The timed valve rule is in valve_rule.py.
 # On start, both sensor displays show their start value.
 # Mode 1 still shows sensor 2. Leaving mode 2 does not leave ----.
+# Green set-temp display: two digits, third digit off, mode on the right.
 
 from time import sleep
 from temp_sens import SENSOR
@@ -33,6 +34,8 @@ class Main():
         self.temp_sensor_2.get_temp()
         self.fau = FAU()
         self.tmp_set = TMPSET()
+        # Pin X1 value 0 is one sensor. Pin value 1 is two sensors.
+        self.tmp_set.set_mode(Main.MODE.value() + 1)
 
         self.sens2_initialized = False
 
@@ -41,6 +44,8 @@ class Main():
 
             mode = Main.MODE.value()
             DISPLAY.ACTIVE_SENSORS = mode + 1
+            # Rightmost green digit: 1 for one sensor, 2 for two sensors.
+            self.tmp_set.set_mode(DISPLAY.ACTIVE_SENSORS)
             print('MODE: {} => Active sensors: {}'.format(mode, DISPLAY.ACTIVE_SENSORS))
 
             current_tmp_1 = self.temp_sensor_1.get_temp()

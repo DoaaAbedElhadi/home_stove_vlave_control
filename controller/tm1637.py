@@ -220,11 +220,19 @@ class TM1637(object):
         self.write(segs)
 
     def show(self, string, colon=False):
-        for _string in ['    ', string]:
-            segments = self.encode_string(string)
-            if len(segments) > 1 and colon:
-                segments[1] |= 128
-            self.write(segments[:4])
+        # Clear all 4 digits, then show the text.
+        # The old loop encoded `string` twice, so show('') wrote nothing
+        # and the last text stayed on. That hid HI and LO blinks.
+        text = '    ' if not string else string
+        if len(text) < 4:
+            text = text + (' ' * (4 - len(text)))
+        text = text[:4]
+        blank = self.encode_string('    ')
+        self.write(blank[:4])
+        segments = self.encode_string(text)
+        if len(segments) > 1 and colon:
+            segments[1] |= 128
+        self.write(segments[:4])
 
     def scroll(self, string, delay=250):
         segments = string if isinstance(string, list) else self.encode_string(string)

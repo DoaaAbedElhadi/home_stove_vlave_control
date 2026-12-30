@@ -1,6 +1,6 @@
 ---
 name: Stove valve control
-overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves. Working code is in controller/. Doaa tested the board. The button test is partly done. Issues found: plus and minus were swapped, hold did not repeat, display colors are one green and two red, mode 2 left ---- on the bottom display, and the live log NEW position was around -119. Working code now swaps the buttons, adds hold-to-repeat, shows both sensor start values, and uses the timed valve proportion with a clamp. Those fixes are not on the board yet. Display colors: top green set temp, middle red sensor 1, bottom red sensor 2. There is no blue display. Display pins stay Y1/Y2 and X9/X10. MAX6675 decode is written and connected in controller/temp_sens.py. Recovered temp_sens.py is unchanged. Doaa said 105 seconds was her real measurement. Config has open_travel_time and close_travel_time, both 105. Sensor zero and calibration stay pending.
+overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves. Working code is in controller/. Doaa tested the board. The button test is partly done. Doaa said LO was not seen blinking. Working code now blinks HI and LO 3 times, with 0.5 seconds between each blink, and returns to 99 or 55. The green set-temp display shows two digits, leaves the third digit off, and shows mode 1 or 2 on the rightmost digit. Sensor displays still show temperatures. Those display changes are not on the board yet. Earlier fixes for swapped buttons, hold-to-repeat, sensor start values, and the valve clamp are also not on the board yet. Display colors: top green set temp, middle red sensor 1, bottom red sensor 2. There is no blue display. Display pins stay Y1/Y2 and X9/X10. MAX6675 decode is written and connected in controller/temp_sens.py. Recovered temp_sens.py is unchanged. Doaa said 105 seconds was her real measurement. Config has open_travel_time and close_travel_time, both 105. Sensor zero and calibration stay pending.
 todos:
   - id: restore-boot
     content: boot.py is on the board. The reset already happened on 2026-12-30. New boot.py ran. main.py failed because tmp_set.py is missing. The valve did not start.
@@ -21,7 +21,7 @@ todos:
     content: Doaa said 105 seconds was her real measurement. Config has open_travel_time and close_travel_time, both 105. A later live check can still update those two config values. Datasheet times and label times stay stated times.
     status: completed
   - id: set-temps
-    content: Doaa confirmed the lower limit stays 55 and the high limit stays 99. Set temperature stays between 55 and 99, set by the buttons. If the set temperature tries to go below 55, blink LO 3 times and return to 55. Last set temperature is saved in set_temp.txt and read on start.
+    content: Doaa confirmed the lower limit stays 55 and the high limit stays 99. Set temperature stays between 55 and 99. Doaa said LO was not seen blinking. Working code now blinks HI and LO 3 times, with 0.5 seconds between each blink, and returns to 99 or 55. The green display shows two set-temp digits, a blank third digit, and mode 1 or 2 on the right. Last set temperature is saved in set_temp.txt and read on start. Board copy is still pending.
     status: completed
   - id: write-rule
     content: Timed valve rule is written in controller/valve_rule.py. At or below 55 closed. At or above 99 open. Between those, open in proportion. Target is clamped between 0 and full travel. Unit tests passed. Board copy of this rule is still pending.
@@ -36,7 +36,7 @@ todos:
 
 # Stove valve control
 
-Working code is in `controller/`. This step updated that code after Doaa's board test. Do not write to the pyboard. Do not run the valve.
+Working code is in `controller/`. This step updated HI and LO blinks, and the green set-temp display. Do not write to the pyboard. Do not run the valve.
 
 ## Plan rules
 
@@ -55,6 +55,8 @@ Working code is in `controller/`. This step updated that code after Doaa's board
 - Sensor zero and calibration stay pending. Those tests were not run.
 - The button test is partly done. Doaa found issues. The fixes are in `controller/` and are not on the board yet.
 - The timed valve rule is written in `controller/valve_rule.py`. Unit tests passed. Board copy is still pending.
+- Doaa said LO was not seen blinking. Working code now blinks HI and LO 3 times, with 0.5 seconds between each blink, then returns to 99 or 55.
+- The green set-temp display shows two digits for 55 to 99. The third digit stays off. The rightmost digit shows 1 for one sensor and 2 for two sensors. Sensor displays still show temperatures.
 
 ## What we recovered
 
@@ -154,6 +156,8 @@ Doaa asked what SPI is used for.
 - Earlier note said blue is inlet, green is set temp, red is outlet. The live check found no blue display.
 - Recovered code does not name colors. Recovered code does not name display 3.
 - Working `controller/tmp_set.py` uses display 3 for the set temperature: clock `Y3`, data `Y4`.
+- Green display layout: two digits for set temp 55 to 99, third digit off, rightmost digit 1 or 2 for the mode from pin `X1`.
+- Sensor displays still show temperatures.
 - Displays use TM1637 clock and data. They do not use SPI.
 - On start, both sensor displays show their start value. The start value is `-254`.
 - Mode 2 showed 25 on the bottom display. Back to mode 1, that display had shown `----`. Working code now keeps the sensor 2 start or current value when leaving mode 2.
@@ -264,6 +268,8 @@ Doaa answered these set-temp rules.
 - If the file is empty, the initial set temp is 75, and blink 3 times.
 - If trying to go above the high limit, blink HI 3 times and return to the high limit. The high limit is 99.
 - If the set temperature tries to go below the lower limit, blink LO 3 times and return to the lower limit. The lower limit is 55. Doaa confirmed this LO rule is exactly like the high temp rule.
+- Doaa said LO was not seen blinking. Working code now uses 0.5 seconds between each HI or LO blink. Working `tm1637.py` `show()` clears all 4 digits so the blink can be seen. Recovered `tm1637.py` is unchanged.
+- Green display: two set-temp digits, third digit off, mode on the rightmost digit.
 
 The set temperature stays, as in her earlier answer. The new rule does not use only the low and high settings.
 
@@ -288,7 +294,7 @@ Example of the proportion, with names only:
 
 Then turn that part into a timed valve position. Doaa said 105 seconds was her real measurement. Working config uses `open_travel_time` 105 and `close_travel_time` 105. A later live check can still update those two config values.
 
-The timed valve rule is written in `controller/valve_rule.py`. At or below 55: closed, position 0. At or above 99: open, full travel. Between 55 and 99: open in proportion. The target is clamped between 0 and full travel. The live log NEW value around `-119` came from the old relative step. Room temp 25 now stays at 0. Start still closes for `close_travel_time`. Board copy of this rule is still pending. Unit tests: 62 passed on commit `0c1fc78fce33929990fada27b39c1fbecbe3ed9e`.
+The timed valve rule is written in `controller/valve_rule.py`. At or below 55: closed, position 0. At or above 99: open, full travel. Between 55 and 99: open in proportion. The target is clamped between 0 and full travel. The live log NEW value around `-119` came from the old relative step. Room temp 25 now stays at 0. Start still closes for `close_travel_time`. Board copy of this rule is still pending. Unit tests: 73 passed on commit `10d29c6ea53ce9ba35615d36ec82b70a5d111177`.
 
 Two modes stay:
 
@@ -353,6 +359,8 @@ Do not write a cause as fact until those checks are done.
 - Empty set-point file: initial set temp is 75, and blink 3 times.
 - Above the high limit: blink HI 3 times and return to the high limit.
 - Below the lower limit: if the set temperature tries to go below 55, blink LO 3 times and return to 55. Doaa confirmed this is exactly like the high temp rule.
+- LO blink: Doaa said LO was not seen blinking. Working code blinks HI and LO 3 times, with 0.5 seconds between each blink, then returns to 99 or 55. Board copy is still pending.
+- Green display mode: two set-temp digits, third digit off, rightmost digit 1 for one sensor and 2 for two sensors. Sensor displays still show temperatures.
 - User setpoint: the old user setpoint stays. The new rule does not use only the low and high settings.
 - Two-sensor mode: the valve follows both sensors. There is a delta between them. The delta is not constant. Do not invent a delta number.
 - Two-sensor order: Doaa agreed. When the valve is open and water is moving, use sensor 1 as the main heat reading. When the valve is closed, if sensor 2 reaches the set temperature, open the valve. If sensor 1 jumps high while the valve is closed, do not treat that alone as proof the water is that hot.
@@ -370,4 +378,6 @@ Do not write a cause as fact until those checks are done.
 - Do the sensors need calibration? Doaa thinks they may. This stays an open check. The calibration test was not run. Do not invent a calibration method as fact.
 - After the next board copy, do plus increase, minus decrease, and hold-to-repeat work? The first button test is partly done. Those fixes are not on the board yet.
 - After the next board copy, does the timed valve rule keep the target between 0 and full travel? The rule is written. Board copy is still pending.
+- After the next board copy, do HI and LO blink 3 times with 0.5 seconds between blinks, and does LO show? The working code is updated. Board copy is still pending.
+- After the next board copy, does the green display show two set-temp digits, a blank third digit, and mode 1 or 2 on the right? Sensor displays should still show temperatures.
 - A later live check can still update `open_travel_time` and `close_travel_time`.

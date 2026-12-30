@@ -28,6 +28,7 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(config.tmp_set.max, 99)
         self.assertEqual(config.tmp_set.min, 55)
         self.assertEqual(config.tmp_set.wrn_blk_times, 3)
+        self.assertEqual(config.tmp_set.wrn_blk_delay, 0.5)
         self.assertEqual(config.tmp_set.sample_interval, 0.2)
         self.assertEqual(config.temp_sens.fault_data, -254)
         self.assertEqual(config.temp_sens.len_array, 30)

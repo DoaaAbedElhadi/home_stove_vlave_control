@@ -5,9 +5,13 @@
 # Plus button: Y12 and 5V. A press reads high.
 # Minus button: Y11 and 5V. A press reads high.
 # Display 3: clock Y3, data Y4. This display shows the set temperature.
+# Set temp is 55 to 99, so two digits. The third digit stays off.
+# The rightmost digit shows the mode: 1 for one sensor, 2 for two sensors.
 # Set temp stays between 55 and 99.
 # Last set point is saved in set_temp.txt and read on start.
 # Hold a button to keep changing the set temperature.
+# Above 99: blink HI 3 times, with 0.5 seconds between each blink, then show 99.
+# Below 55: blink LO 3 times, with 0.5 seconds between each blink, then show 55.
 
 from config import config
 
@@ -57,10 +61,12 @@ class SetTempControl:
         hold_delay=None,
         hold_repeat=None,
         now_fn=None,
+        mode=1,
     ):
         self.path = path
         self.display = display
         self.sleep_fn = sleep_fn
+        self.mode = 1
         self.min_temp = config.tmp_set.min if min_temp is None else min_temp
         self.max_temp = config.tmp_set.max if max_temp is None else max_temp
         self.default_temp = config.tmp_set.default if default_temp is None else default_temp
@@ -77,7 +83,21 @@ class SetTempControl:
         self._plus_last_step = None
         self._minus_last_step = None
         self._dirty = False
+        self.set_mode(mode, show=False)
         self.load()
+
+    def set_mode(self, mode, show=True):
+        # Mode digit is 1 for one sensor, 2 for two sensors.
+        self.mode = 2 if int(mode) == 2 else 1
+        if show:
+            self.show_temp()
+
+    def display_text(self, left):
+        # Two characters, third digit off, mode on the rightmost digit.
+        text = str(left)
+        if len(text) < 2:
+            text = '{:>2}'.format(text)
+        return '{}{}{}'.format(text[:2], ' ', self.mode)
 
     def read_saved_text(self):
         try:
@@ -98,13 +118,15 @@ class SetTempControl:
         self._dirty = False
 
     def show_temp(self):
-        self.display.show('{: >2d}'.format(self.set_temp))
+        self.display.show(self.display_text('{:2d}'.format(self.set_temp)))
 
     def blink(self, text):
         # Blink means show the text, then blank, this many times.
+        # 0.5 seconds is the gap between each blink.
+        shown = self.display_text(text)
         count = 0
         while count < self.blink_times:
-            self.display.show(text)
+            self.display.show(shown)
             self.sleep_fn(self.blink_delay)
             self.display.show('')
             self.sleep_fn(self.blink_delay)
@@ -115,7 +137,7 @@ class SetTempControl:
         if text == '':
             self.set_temp = self.default_temp
             self.save()
-            self.blink('{: >2d}'.format(self.set_temp))
+            self.blink('{:2d}'.format(self.set_temp))
             self.show_temp()
             return
 
@@ -124,7 +146,7 @@ class SetTempControl:
         except ValueError:
             self.set_temp = self.default_temp
             self.save()
-            self.blink('{: >2d}'.format(self.set_temp))
+            self.blink('{:2d}'.format(self.set_temp))
             self.show_temp()
             return
 
@@ -243,6 +265,7 @@ class TMPSET:
         sleep_fn=None,
         start_thread=None,
         now_fn=None,
+        mode=1,
     ):
         self.plus = plus
         self.minus = minus
@@ -261,6 +284,7 @@ class TMPSET:
             display=self.display,
             sleep_fn=self.sleep_fn,
             now_fn=self.now_fn,
+            mode=mode,
         )
 
         if start_thread and _thread is not None:
@@ -280,6 +304,9 @@ class TMPSET:
 
     def _button_down(self, pin):
         return pin.value() == 1
+
+    def set_mode(self, mode):
+        self.control.set_mode(mode)
 
     def poll(self):
         return self.control.poll(
