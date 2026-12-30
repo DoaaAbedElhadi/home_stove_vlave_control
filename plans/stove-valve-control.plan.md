@@ -3,8 +3,8 @@ name: Stove valve control
 overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves. Restore broken board files before any new code can run. Record the pin and wiring map from the recovered code and from Doaa.
 todos:
   - id: restore-boot
-    content: Restore a valid boot.py on the board. The recovered file is all 0xFF bytes. The new boot.py was copied onto the board on 2026-12-30. The board still needs a reset.
-    status: pending
+    content: boot.py is on the board. The reset already happened on 2026-12-30. New boot.py ran. main.py failed because tmp_set.py is missing. The valve did not start.
+    status: completed
   - id: restore-tmp-set
     content: Restore tmp_set.py, or change main.py so it no longer needs that missing file.
     status: pending
@@ -36,7 +36,7 @@ Copies are in `/Users/tahamassalha/stove_valve/recovered-pyboard/` and in the Gi
 - The board is a pyboard v1.1. It runs standalone. It does not need the iMac or an iPad.
 - A power supply board lets the controller run without the PC.
 - Recovered `boot.py` is broken. It is 366 bytes, and every byte is `0xFF`.
-- A new valid `boot.py` is in the GitHub repo root. The new `boot.py` was copied onto the board on 2026-12-30. The board still needs a reset.
+- A new valid `boot.py` is on the board. The reset already happened on 2026-12-30. New `boot.py` ran. `main.py` failed because `tmp_set.py` is missing. The valve did not start.
 - `tmp_set.py` is missing. `main.py` imports `TMPSET` from that file. Button code was in that missing file.
 - These files are readable Python: `main.py`, `config.py`, `faucet.py`, `relay.py`, `temp_sens.py`, `tm1637.py`.
 - Old `main.py` reads a mode switch on `X1`. Pin value 0 is mode 1, one sensor. Pin value 1 is mode 2, two sensors. Code does cover mode 2.
@@ -157,7 +157,7 @@ Both valve outputs are joined. There is no reverse system. The new rule must not
 
 Do this before any new code can run:
 
-1. The new `boot.py` was copied onto the board on 2026-12-30. The recovered file was all `0xFF`. It is not Python. The board still needs a reset. Do not write to the board in this plan step.
+1. Done. A valid `boot.py` is on the board. The recovered file was all `0xFF`. The reset already happened on 2026-12-30. New `boot.py` ran. `main.py` failed because `tmp_set.py` is missing. The valve did not start. Do not write to the board in this plan step.
 2. Restore `tmp_set.py`, or change `main.py` so it does not import the missing file. The old recovered `main.py` cannot start without it. Button code was in that missing file.
 3. Check the sensor 0 reading. After install, sensors read 0. After uninstall, they worked again. That is a risk to check. The cause is not known from the files.
 4. Check the sensor board label `MAX31865` against Doaa's K type sensors. Keep this as an open check.
