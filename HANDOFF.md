@@ -6,12 +6,16 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
-- Marked four plan questions as answered in `plans/stove-valve-control.plan.md`.
-- Display colors: blue is inlet, green is set temp, red is outlet. Third display pins stay unknown.
-- First tests: the controller is off the heating system.
-- Button pins: plus is `Y11` and `5V`. Minus is `Y12` and `5V`. The button test stays open.
-- Old code uses one 105 second time for open and close. Doaa said that is OK for the old code. Measured open and close times stay open.
-- Left the other open questions open.
+- Recorded Doaa's set-temp answers in `plans/stove-valve-control.plan.md`.
+- The low setting is the lower limit. Doaa confirmed the lower limit stays 55.
+- Doaa confirmed the high limit stays 99.
+- The set temperature stays between 55 and 99. The plus and minus buttons set it.
+- Save the last set point in a file and read it on start.
+- If the file is empty, the initial set temp is 75, and blink 3 times.
+- If trying to go above the high limit, blink HI 3 times and return to the high limit.
+- If trying to go below the lower limit, show LO. Doaa did not say LO blinks 3 times. That blink count was not invented.
+- The old user setpoint stays.
+- Left the other open questions open. LO return-to-limit and the set-point file name stay open.
 - Did not write to the physical pyboard. Did not run the valve.
 
 ## What `boot.py` does
@@ -74,6 +78,7 @@ Still in `recovered-pyboard/`:
 - Display 2: CLK `X9`, DIO `X10`.
 - Display colors from Doaa: blue inlet, green set temp, red outlet. Third display pins are still unknown.
 - Plus button: `Y11` and `5V`. Minus button: `Y12` and `5V`. Button test is still open.
+- Set temperature: between 55 and 99, set by the plus and minus buttons. Lower limit 55. High limit 99.
 - Faucet relays: `X12` and `X11`. Both active-low.
 - Old code travel time: one 105 second value for open and close. Measured times are still open.
 
@@ -81,7 +86,7 @@ Still in `recovered-pyboard/`:
 
 Do not write these files to the board yet. Do not run the valve.
 
-This step only updated the plan questions. It did not write to the pyboard.
+This step only recorded set-temp answers in the plan. It did not write to the pyboard.
 
 When a later session is allowed to copy files to the board:
 

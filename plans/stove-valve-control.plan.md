@@ -1,6 +1,6 @@
 ---
 name: Stove valve control
-overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves. Restore broken board files before any new code can run. Record the pin and wiring map from the recovered code and from Doaa. Record the Belimo LR230 label notes and the official datasheet facts. Test kept old code, tmp_set.py restore, full valve travel, and each sensor on its own.
+overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves. Restore broken board files before any new code can run. Record the pin and wiring map from the recovered code and from Doaa. Record the Belimo LR230 label notes and the official datasheet facts. Record the confirmed lower limit 55, high limit 99, and set temperature rules. Test kept old code, tmp_set.py restore, full valve travel, and each sensor on its own.
 todos:
   - id: restore-boot
     content: boot.py is on the board. The reset already happened on 2026-12-30. New boot.py ran. main.py failed because tmp_set.py is missing. The valve did not start.
@@ -21,8 +21,8 @@ todos:
     content: Test full valve travel for open and close. 105 seconds is the old code value, not a measured time. Do not treat 105 as proven. Datasheet times are stated times, not measured times.
     status: pending
   - id: set-temps
-    content: Choose the low temp and high temp settings. Do not reuse 55 and 99 as this new rule.
-    status: pending
+    content: Doaa confirmed the lower limit stays 55 and the high limit stays 99. Set temperature stays between 55 and 99, set by the buttons.
+    status: completed
   - id: write-rule
     content: After the files and settings are ready, write the new timed valve rule. Do not write to the board in this plan step.
     status: pending
@@ -63,7 +63,7 @@ Copies are in `/Users/tahamassalha/stove_valve/recovered-pyboard/` and in the Gi
 - Old comments call sensor 1 the upper sensor and sensor 2 the lower sensor. Doaa says sensor 1 is on the upper hot outlet tube.
 - The valve is moved by two relay pins, `X12` and `X11`, in `faucet.py`. Both are active-low. In the code, `fau` means the valve.
 - Old travel time in `config.py` is 105 seconds (`1 * 60 + 45`). Old code uses that one 105 second time for open and close. Doaa said that is OK for the old code. That 105 is the old code value. It is not a measured time. Measured times are still open.
-- Old `config.py` used 55 as the cold lower limit and 99 as the hot limit. Those numbers are old limits. They are not the new low and high temps.
+- Old `config.py` used 55 as the cold lower limit and 99 as the hot limit. Doaa confirmed those numbers stay: lower limit 55, high limit 99.
 
 ## Pin and wiring map
 
@@ -129,6 +129,7 @@ This map uses the recovered code, Doaa's notes, and the pyboard v1.1 SPI pin nam
 - Minus button: `Y12` and `5V`.
 - Button pins are answered. The button test is still open.
 - Button code was in missing `tmp_set.py`. Recovered files do not name `Y11` or `Y12`.
+- The plus and minus buttons set the set temperature.
 
 ### Valve relays
 
@@ -204,6 +205,25 @@ Doaa thinks the sensors may need calibration. That is a thought to check. It is 
 - Each sensor and its board should be checked on its own.
 - Do not invent a calibration method as fact.
 
+## Set temperature and limits
+
+Doaa answered these set-temp rules.
+
+- The low setting is the lower limit.
+- The lower limit stays 55. Doaa confirmed that number.
+- The high limit stays 99. Doaa confirmed that number.
+- The set temperature is between the lower limit and the high limit. That means between 55 and 99.
+- The plus and minus buttons set the set temperature.
+- Save the last set point in a file. Read that file on start.
+- Old `config.py` named that file `last_tmp.txt`. Recovered `last_tmp.txt` is empty. Doaa did not name a new file in this answer.
+- If the file is empty, the initial set temp is 75, and blink 3 times.
+- If trying to go above the high limit, blink HI 3 times and return to the high limit. The high limit is 99.
+- If trying to go below the lower limit, show LO. The lower limit is 55.
+- Doaa did not say LO blinks 3 times. Do not invent that.
+- Doaa did not say, in the same words as HI, that LO returns to the lower limit. Keep that return step open.
+
+The old user setpoint stays. The new rule does not use only the low and high settings.
+
 ## The new rule
 
 The stove heats water for the floor tubes. Cold water from the floor goes to a pump, then to the 3-way valve.
@@ -216,6 +236,8 @@ New rule, using measured temperature:
 - At or below the low temp: valve 0%.
 - At or above the high temp: valve 100%.
 - Between low and high: open in proportion to the measured temperature.
+
+The lower limit is 55. The high limit is 99. The set temperature stays between 55 and 99. The valve proportion still uses the low temp and high temp names.
 
 Example of the proportion, with names only:
 
@@ -270,17 +292,24 @@ Do not write a cause as fact until those checks are done.
 - First tests: the controller is off the heating system.
 - Button pins: plus is `Y11` and `5V`. Minus is `Y12` and `5V`. The button test is still open.
 - Old travel time: old code uses one 105 second time for open and close. Doaa said that is OK for the old code. Measured open and close times are still open.
+- Low setting: Doaa said the low setting is the lower limit. The lower limit stays 55.
+- High limit: Doaa confirmed the high limit stays 99.
+- Set temperature: it stays between 55 and 99. The plus and minus buttons set it.
+- Last set point: save it in a file and read it on start.
+- Empty set-point file: initial set temp is 75, and blink 3 times.
+- Above the high limit: blink HI 3 times and return to the high limit.
+- Below the lower limit: show LO. Doaa did not say LO blinks 3 times. Do not invent that.
+- User setpoint: the old user setpoint stays. The new rule does not use only the low and high settings.
 
 ### Still open
 
-- What number is the low temp?
-- What number is the high temp?
 - In two-sensor mode, which temperature sets the valve: sensor 1 only, or both sensors?
 - If sensor 2 is hot while the valve is closed, should the valve stay closed, or open a little?
 - What is the measured full travel time for open, and for close?
-- Should the old user setpoint from `tmp_set.py` stay, or should the new rule use only the low and high settings?
 - What pins drive the third display?
+- If trying to go below the lower limit, does the set temp return to the lower limit after LO? Doaa said LO. She did not confirm that return step in the same words as HI.
 - Are the sensor boards `MAX31865` RTD boards, or K type boards with that label? This stays an open check.
 - Are SPI wires on the default pins `X6`/`X7`/`X8` and `Y6`/`Y7`/`Y8`?
 - Do the sensors need calibration? Doaa thinks they may. This stays an open check. Do not invent a calibration method as fact.
 - After `tmp_set.py` restore, do the buttons and values work? Doaa will press the buttons and check the values, and will say if there is an issue.
+- What file name holds the last set point? Old `config.py` used `last_tmp.txt`. Doaa said save the last set point in a file. She did not name the file in this answer.
