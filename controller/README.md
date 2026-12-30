@@ -6,30 +6,33 @@ This folder is the working code for the stove valve controller.
 
 ## Files
 
-- `tmp_set.py`: new set-temperature code. There was no old `tmp_set.py` to restore.
+- `tmp_set.py`: set-temperature code. Plus and minus pins were swapped after the live button test. Hold-to-repeat is included.
+- `valve_rule.py`: timed valve rule. At or below 55 closed. At or above 99 open. Between those, open in proportion. Clamp 0 to full travel.
 - `max6675.py`: MAX6675 datasheet decode. Temperature bits, times 0.25. Open thermocouple (bit D2) is a fault. No old FACTOR/FIX correction.
 - `temp_sens.py`: live sensor reads use `max6675.py`. Display pins stay the same. No old FACTOR/FIX correction.
 - `config.py`: recovered values, plus `open_travel_time` and `close_travel_time`.
-- `main.py`, `faucet.py`: working copies that use the two travel time names.
+- `main.py`: shows both sensor displays on start. Uses `valve_rule.py`.
+- `faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`. Target stays between 0 and full travel.
 - `relay.py`, `tm1637.py`: copies of the recovered modules.
 
 ## Pins used by `tmp_set.py`
 
-- Plus button: `Y11` and `5V`
-- Minus button: `Y12` and `5V`
-- Display 3: clock `Y3`, data `Y4`
+- Plus button: `Y12` and `5V`
+- Minus button: `Y11` and `5V`
+- Display 3: clock `Y3`, data `Y4`. Top, green, set temperature.
 
 ## Pins for a later sensor read
 
 - Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Bus `SPI(1)`.
 - Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`. Bus `SPI(2)`.
 - `X8` and `Y8` are not used. Sensor reads use chip select, clock, and data in only.
-- Display 1: CLK `Y1`, DIO `Y2`.
-- Display 2: CLK `X9`, DIO `X10`.
+- Display 1: CLK `Y1`, DIO `Y2`. Middle, red, sensor 1.
+- Display 2: CLK `X9`, DIO `X10`. Bottom, red, sensor 2.
 
 ## Set temperature
 
 - Stays between 55 and 99
+- Plus increases. Minus decreases. Hold keeps changing the value
 - Saved in `set_temp.txt` and read on start
 - Empty file: start at 75 and blink 3 times
 - Above 99: blink HI 3 times and return to 99
