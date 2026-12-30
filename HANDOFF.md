@@ -7,13 +7,9 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 ## What changed in this step
 
 - Recorded Doaa's latest answers in `plans/stove-valve-control.plan.md`.
-- Two-sensor mode: the valve follows both sensors. There is a delta between them. The delta is not constant. No delta number was invented.
-- If sensor 2 is hot while the valve is closed, the valve should open. Hot means sensor 2 reached the set point at least.
-- The set temperature stays, as in her earlier answer. The new rule does not use only the low and high settings.
-- Sensor boards are `MAX6675K`, from Doaa's photo. They are not `MAX31865`. Earlier photo labels that looked like `MAX31865` were wrong or misread.
-- Doaa asked which pins drive the other 2 displays. Code says display 1 is CLK `Y1` and DIO `Y2`. Display 2 is CLK `X9` and DIO `X10`. Third display pins are still unknown.
-- Doaa asked what SPI is used for. SPI is for the sensor boards. Displays use TM1637 clock and data, not SPI.
-- Left these open: LO return to 55, set-point file name, measured travel, calibration, button test, third display pins, SPI wire check.
+- If the set temperature tries to go below 55, blink LO 3 times and return to 55. This is exactly like the high temp rule.
+- The last set temperature is saved in `set_temp.txt` and read on start. Old `last_tmp.txt` is not the new file name.
+- Left these open: measured travel, calibration, button test, third display pins, SPI wire check.
 - Did not write to the physical pyboard. Did not run the valve.
 
 ## What `boot.py` does
@@ -80,6 +76,8 @@ Still in `recovered-pyboard/`:
 - Display colors from Doaa: blue inlet, green set temp, red outlet. Third display pins are still unknown.
 - Plus button: `Y11` and `5V`. Minus button: `Y12` and `5V`. Button test is still open.
 - Set temperature: between 55 and 99, set by the plus and minus buttons. Lower limit 55. High limit 99.
+- Below 55: blink LO 3 times and return to 55. Above 99: blink HI 3 times and return to 99.
+- Last set temperature: save in `set_temp.txt` and read on start. Old `last_tmp.txt` is not the new file name.
 - Faucet relays: `X12` and `X11`. Both active-low.
 - Old code travel time: one 105 second value for open and close. Measured times are still open.
 
@@ -87,7 +85,7 @@ Still in `recovered-pyboard/`:
 
 Do not write these files to the board yet. Do not run the valve.
 
-This step only recorded Doaa's latest answers in the plan. It did not write to the pyboard.
+This step only recorded Doaa's LO rule and the `set_temp.txt` save file in the plan. It did not write to the pyboard.
 
 When a later session is allowed to copy files to the board:
 
