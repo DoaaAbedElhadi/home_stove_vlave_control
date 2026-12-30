@@ -1,0 +1,6 @@
+# macOS sidecar files from the pyboard copy
+._*
+.fseventsd/
+_BOO~*
+_FAUC~*
+_LAST~*
