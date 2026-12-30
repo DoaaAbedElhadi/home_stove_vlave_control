@@ -6,20 +6,21 @@ This folder is the working code for the stove valve controller.
 
 ## Files
 
-- `tmp_set.py`: set-temperature code. Plus and minus pins were swapped after the live button test. Hold-to-repeat is included.
+- `tmp_set.py`: set-temperature code. Plus and minus pins were swapped after the live button test. Hold-to-repeat is included. The green display shows two set-temp digits, a blank third digit, and the mode on the right.
 - `valve_rule.py`: timed valve rule. At or below 55 closed. At or above 99 open. Between those, open in proportion. Clamp 0 to full travel.
 - `max6675.py`: MAX6675 datasheet decode. Temperature bits, times 0.25. Open thermocouple (bit D2) is a fault. No old FACTOR/FIX correction.
 - `temp_sens.py`: live sensor reads use `max6675.py`. Display pins stay the same. No old FACTOR/FIX correction.
 - `config.py`: recovered values, plus `open_travel_time` and `close_travel_time`.
 - `main.py`: shows both sensor displays on start. Uses `valve_rule.py`.
 - `faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`. Target stays between 0 and full travel.
-- `relay.py`, `tm1637.py`: copies of the recovered modules.
+- `relay.py`: copy of the recovered module.
+- `tm1637.py`: working display driver. `show()` clears all 4 digits, then writes the text.
 
 ## Pins used by `tmp_set.py`
 
 - Plus button: `Y12` and `5V`
 - Minus button: `Y11` and `5V`
-- Display 3: clock `Y3`, data `Y4`. Top, green, set temperature.
+- Display 3: clock `Y3`, data `Y4`. Top, green, set temperature and mode.
 
 ## Pins for a later sensor read
 
@@ -35,7 +36,8 @@ This folder is the working code for the stove valve controller.
 - Plus increases. Minus decreases. Hold keeps changing the value
 - Saved in `set_temp.txt` and read on start
 - Empty file: start at 75 and blink 3 times
-- Above 99: blink HI 3 times and return to 99
-- Below 55: blink LO 3 times and return to 55
+- Above 99: blink HI 3 times, with 0.5 seconds between each blink, and return to 99
+- Below 55: blink LO 3 times, with 0.5 seconds between each blink, and return to 55
+- Green display: two set-temp digits, third digit off, rightmost digit `1` or `2` for the mode
 
 Do not copy these files to the pyboard until a later step says to.
