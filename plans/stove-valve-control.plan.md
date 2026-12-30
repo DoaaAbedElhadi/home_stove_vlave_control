@@ -62,7 +62,7 @@ Copies are in `/Users/tahamassalha/stove_valve/recovered-pyboard/` and in the Gi
 - Sensor 1 uses chip-select `X5`. Sensor 2 uses chip-select `Y5`.
 - Old comments call sensor 1 the upper sensor and sensor 2 the lower sensor. Doaa says sensor 1 is on the upper hot outlet tube.
 - The valve is moved by two relay pins, `X12` and `X11`, in `faucet.py`. Both are active-low. In the code, `fau` means the valve.
-- Old travel time in `config.py` is 105 seconds (`1 * 60 + 45`). That 105 is the old code value. It is not a measured time.
+- Old travel time in `config.py` is 105 seconds (`1 * 60 + 45`). Old code uses that one 105 second time for open and close. Doaa said that is OK for the old code. That 105 is the old code value. It is not a measured time. Measured times are still open.
 - Old `config.py` used 55 as the cold lower limit and 99 as the hot limit. Those numbers are old limits. They are not the new low and high temps.
 
 ## Pin and wiring map
@@ -75,6 +75,7 @@ This map uses the recovered code, Doaa's notes, and the pyboard v1.1 SPI pin nam
 - Standalone: no iMac and no iPad needed.
 - Power supply board: lets the controller run without the PC.
 - USB can still be used later to copy files. This plan step does not write to the board.
+- The controller is off the heating system. First tests use that.
 
 ### Mode switch
 
@@ -118,14 +119,15 @@ This map uses the recovered code, Doaa's notes, and the pyboard v1.1 SPI pin nam
 - Code drives two displays only.
 - Display 1: CLK `Y1`, DIO `Y2`. Code uses this for sensor 1.
 - Display 2: CLK `X9`, DIO `X10`. Code uses this for sensor 2.
-- Doaa said the displays are: blue in-water, green set temp, red out-water.
+- Doaa answered the display colors: blue is inlet, green is set temp, red is outlet.
 - Code does not name colors.
-- Third display pins are unknown. The recovered files do not name a third CLK or DIO pair.
+- Third display pins are unknown. The recovered files do not name a third CLK or DIO pair. Color answers do not name those pins.
 
 ### Buttons
 
-- Plus button: `5V` and `Y11`.
-- Minus button: `Y12`, and Doaa connected the other side to `5V`.
+- Plus button: `Y11` and `5V`.
+- Minus button: `Y12` and `5V`.
+- Button pins are answered. The button test is still open.
 - Button code was in missing `tmp_set.py`. Recovered files do not name `Y11` or `Y12`.
 
 ### Valve relays
@@ -133,7 +135,7 @@ This map uses the recovered code, Doaa's notes, and the pyboard v1.1 SPI pin nam
 - `fau` in the code means the valve.
 - Relay 1 pin: `X12`. Relay 2 pin: `X11`.
 - Both relays are active-low. On means the pin is 0. Off means the pin is 1.
-- Old code full travel time: 105 seconds. That is the old code value. It is not a measured time. Do not treat 105 as proven.
+- Old code full travel time: 105 seconds. Old code uses one 105 second time for open and close. Doaa said that is OK for the old code. That 105 is the old code value. It is not a measured time. Measured open and close times are still open. Do not treat 105 as proven.
 - Open: relay 2 off, relay 1 on.
 - Close: both relays on.
 - After a timed move, `faucet.py` turns the used relays off.
@@ -262,14 +264,21 @@ Do not write a cause as fact until those checks are done.
 
 ## Open questions
 
+### Answered
+
+- Display colors: Doaa answered. Blue is inlet. Green is set temp. Red is outlet. Code does not name colors. Third display pins are still unknown.
+- First tests: the controller is off the heating system.
+- Button pins: plus is `Y11` and `5V`. Minus is `Y12` and `5V`. The button test is still open.
+- Old travel time: old code uses one 105 second time for open and close. Doaa said that is OK for the old code. Measured open and close times are still open.
+
+### Still open
+
 - What number is the low temp?
 - What number is the high temp?
 - In two-sensor mode, which temperature sets the valve: sensor 1 only, or both sensors?
 - If sensor 2 is hot while the valve is closed, should the valve stay closed, or open a little?
 - What is the measured full travel time for open, and for close?
 - Should the old user setpoint from `tmp_set.py` stay, or should the new rule use only the low and high settings?
-- After restore, should the first test be with the pump and stove off?
-- Which display is blue, which is green, and which is red? Code does not name colors.
 - What pins drive the third display?
 - Are the sensor boards `MAX31865` RTD boards, or K type boards with that label? This stays an open check.
 - Are SPI wires on the default pins `X6`/`X7`/`X8` and `Y6`/`Y7`/`Y8`?
