@@ -1,71 +1,76 @@
 ---
 name: Stove valve control
-overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves. Restore broken board files before any new code can run. Record the pin and wiring map from the recovered code and from Doaa. Record the Belimo LR230 label notes and the official datasheet facts. Record the confirmed lower limit 55, high limit 99, and set temperature rules. Record LO blink 3 times and return to 55. Record the save file set_temp.txt. Record two-sensor mode, MAX6675K sensor boards, display pins, and what SPI is for. Record display 3 clock Y3 and data Y4. Record sensor 1 pins chip select X5, SO X7, SCK X6. Record sensor 2 pins chip select Y5, SO Y7, SCK Y6. Record that X8 and Y8 are not used. Record the two-sensor order Doaa agreed: sensor 1 is the main heat reading when the valve is open and water is moving; if sensor 2 reaches the set temperature while the valve is closed, open the valve; a high sensor 1 jump while the valve is closed is not proof the water is that hot. Test kept old code, tmp_set.py restore, full valve travel, and each sensor on its own.
+overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves. Working code is in controller/. tmp_set.py is written there. Board copy and the button test are still pending. MAX6675 decode is written and connected in controller/temp_sens.py. Recovered temp_sens.py is unchanged. Doaa said 105 seconds was her real measurement. Config has open_travel_time and close_travel_time, both 105. A later live check can still update those two config values. Record the pin and wiring map from the recovered code and from Doaa. Record the Belimo LR230 label notes and the official datasheet facts. Record the confirmed lower limit 55, high limit 99, and set temperature rules. Record LO blink 3 times and return to 55. Record the save file set_temp.txt. Record two-sensor mode, MAX6675K sensor boards, display pins, and what SPI is for. Record display 3 clock Y3 and data Y4. Record sensor 1 pins chip select X5, SO X7, SCK X6. Record sensor 2 pins chip select Y5, SO Y7, SCK Y6. Record that X8 and Y8 are not used. Record the two-sensor order Doaa agreed: sensor 1 is the main heat reading when the valve is open and water is moving; if sensor 2 reaches the set temperature while the valve is closed, open the valve; a high sensor 1 jump while the valve is closed is not proof the water is that hot. Sensor zero, calibration, and the button test stay pending. The new timed valve rule is still pending.
 todos:
   - id: restore-boot
     content: boot.py is on the board. The reset already happened on 2026-12-30. New boot.py ran. main.py failed because tmp_set.py is missing. The valve did not start.
     status: completed
   - id: restore-tmp-set
-    content: Restore tmp_set.py, or change main.py so it no longer needs that missing file. After restore, test it. Doaa will press the buttons and check the values, and will say if there is an issue.
+    content: tmp_set.py is written in controller/. Board copy and the button test are still pending. Doaa will press the buttons and check the values, and will say if there is an issue.
     status: pending
   - id: check-sensor-zero
-    content: Check why sensors read 0 after install. They worked again after uninstall. Do not treat a cause as known.
+    content: Check why sensors read 0 after install. They worked again after uninstall. Do not treat a cause as known. This test was not run.
     status: pending
   - id: check-sensor-type
     content: Doaa identified the sensor boards as MAX6675K from her photo. Earlier photo labels that looked like MAX31865 were wrong or misread. Record MAX6675K.
     status: completed
   - id: check-sensor-cal
-    content: Check each sensor and its board on its own. Sensor 2 and the spare K type 200 mm probe can be tested offline. Sensor 1 is installed and cannot be brought to the bench. Do not treat a calibration of sensor 2 or the spare probe as proof for sensor 1. Do not invent a calibration method as fact.
+    content: Check each sensor and its board on its own. Sensor 2 and the spare K type 200 mm probe can be tested offline. Sensor 1 is installed and cannot be brought to the bench. Do not treat a calibration of sensor 2 or the spare probe as proof for sensor 1. Do not invent a calibration method as fact. This test was not run.
     status: pending
   - id: test-valve-travel
-    content: Test full valve travel for open and close. 105 seconds is the old code value, not a measured time. Do not treat 105 as proven. Datasheet times are stated times, not measured times.
-    status: pending
+    content: Doaa said 105 seconds was her real measurement. Config has open_travel_time and close_travel_time, both 105. A later live check can still update those two config values. Datasheet times and label times stay stated times.
+    status: completed
   - id: set-temps
     content: Doaa confirmed the lower limit stays 55 and the high limit stays 99. Set temperature stays between 55 and 99, set by the buttons. If the set temperature tries to go below 55, blink LO 3 times and return to 55. Last set temperature is saved in set_temp.txt and read on start.
     status: completed
   - id: write-rule
-    content: After the files and settings are ready, write the new timed valve rule. Do not write to the board in this plan step.
+    content: Write the new timed valve rule. This is still pending. Do not write to the board in this plan step.
     status: pending
   - id: pin-map
     content: Record the pin and wiring map from the recovered code and from Doaa.
+    status: completed
+  - id: max6675-decode
+    content: MAX6675 decode module is written and connected in controller/temp_sens.py. Recovered temp_sens.py is unchanged.
     status: completed
 ---
 
 # Stove valve control
 
-This is a plan only. No new code is written here. Do not write to the pyboard. Do not run the valve.
+This plan step does not write new code. Working code is in `controller/`. Do not write to the pyboard. Do not run the valve.
 
 ## Plan rules
 
 - Everything kept from the old code must have unit tests.
 - Everything kept from the old code must be verified working before it is treated as done.
-- 105 seconds is the old code value. It is not a measured time. Do not treat 105 as proven.
-- Full valve travel must be tested.
-- Datasheet times and label times are stated times. They are not measured times.
-- If a datasheet and the valve label disagree, write both. Do not pick one as measured.
-- `tmp_set.py` restore must be tested. Doaa will press the buttons and check the values, and will say if there is an issue.
+- Doaa said 105 seconds was her real measurement. Config has `open_travel_time` and `close_travel_time`, both 105. A later live check can still update those two config values.
+- Datasheet times and label times are stated times. They are not Doaa's measurement.
+- If a datasheet and the valve label disagree, write both. Do not pick one as Doaa's measurement.
+- `tmp_set.py` is written in `controller/`. Board copy and the button test are still pending. Doaa will press the buttons and check the values, and will say if there is an issue.
 - Each sensor and its board should be checked on its own.
 - Calibrating sensor 2 or the spare probe does not prove the same calibration is valid for installed sensor 1.
 - Do not invent a calibration method as fact.
 - In two-sensor mode, the valve follows both sensors. There is a delta between them. The delta is not constant. Do not invent a delta number.
 - Doaa agreed to this two-sensor order. When the valve is open and water is moving, use sensor 1 as the main heat reading. When the valve is closed, if sensor 2 reaches the set temperature, open the valve. If sensor 1 jumps high while the valve is closed, do not treat that alone as proof the water is that hot.
 - X8 and Y8 are not used. Sensor reads use chip select, clock, and data in only.
+- Sensor zero, calibration, and the button test stay pending. Those tests were not run.
+- The new timed valve rule is still pending.
 
 ## What we recovered
 
-Copies are in `/Users/tahamassalha/stove_valve/recovered-pyboard/` and in the GitHub repo folder `recovered-pyboard/`.
+Copies are in `/Users/tahamassalha/stove_valve/recovered-pyboard/` and in the GitHub repo folder `recovered-pyboard/`. Working code is in `controller/`. Recovered files stay as the record of the old board.
 
 - The board is a pyboard v1.1. It runs standalone. It does not need the iMac or an iPad.
 - A power supply board lets the controller run without the PC.
 - Recovered `boot.py` is broken. It is 366 bytes, and every byte is `0xFF`.
 - A new valid `boot.py` is on the board. The reset already happened on 2026-12-30. New `boot.py` ran. `main.py` failed because `tmp_set.py` is missing. The valve did not start.
-- `tmp_set.py` is missing. `main.py` imports `TMPSET` from that file. Button code was in that missing file.
-- These files are readable Python: `main.py`, `config.py`, `faucet.py`, `relay.py`, `temp_sens.py`, `tm1637.py`.
+- Recovered `tmp_set.py` was missing. Recovered `main.py` imports `TMPSET` from that file. Button code was in that missing recovered file.
+- New `controller/tmp_set.py` is written. `controller/main.py` imports `TMPSET` from that file. Board copy and the button test are still pending.
+- These recovered files are readable Python: `main.py`, `config.py`, `faucet.py`, `relay.py`, `temp_sens.py`, `tm1637.py`.
 - Old `main.py` reads a mode switch on `X1`. Pin value 0 is mode 1, one sensor. Pin value 1 is mode 2, two sensors. Code does cover mode 2.
 - Sensor 1 uses chip-select `X5`. Sensor 2 uses chip-select `Y5`.
 - Old comments call sensor 1 the upper sensor and sensor 2 the lower sensor. Doaa says sensor 1 is on the upper hot outlet tube.
 - The valve is moved by two relay pins, `X12` and `X11`, in `faucet.py`. Both are active-low. In the code, `fau` means the valve.
-- Old travel time in `config.py` is 105 seconds (`1 * 60 + 45`). Old code uses that one 105 second time for open and close. Doaa said that is OK for the old code. That 105 is the old code value. It is not a measured time. Measured times are still open.
+- Old travel time in recovered `config.py` is 105 seconds (`1 * 60 + 45`). Old code uses that one 105 second time for open and close. Doaa said 105 seconds was her real measurement. Working `controller/config.py` has `open_travel_time` and `close_travel_time`, both 105. A later live check can still update those two config values.
 - Old `config.py` used 55 as the cold lower limit and 99 as the hot limit. Doaa confirmed those numbers stay: lower limit 55, high limit 99.
 
 ## Pin and wiring map
@@ -142,7 +147,8 @@ Doaa asked what SPI is used for.
 - Display 3: clock `Y3`, data `Y4`. Doaa answered these pins.
 - Doaa asked which pins drive the other 2 displays. Code says display 1 is `Y1`/`Y2` and display 2 is `X9`/`X10`. Display 3 pins come from Doaa.
 - Doaa answered the display colors: blue is inlet, green is set temp, red is outlet.
-- Code does not name colors. Code does not name display 3.
+- Recovered code does not name colors. Recovered code does not name display 3.
+- Working `controller/tmp_set.py` uses display 3 for the set temperature: clock `Y3`, data `Y4`.
 - Displays use TM1637 clock and data. They do not use SPI.
 - Third display pins are answered: clock `Y3`, data `Y4`. The recovered files do not name a third CLK or DIO pair.
 
@@ -150,8 +156,9 @@ Doaa asked what SPI is used for.
 
 - Plus button: `Y11` and `5V`.
 - Minus button: `Y12` and `5V`.
-- Button pins are answered. The button test is still open.
-- Button code was in missing `tmp_set.py`. Recovered files do not name `Y11` or `Y12`.
+- Button pins are answered. The button test is still open. That test was not run.
+- Button code is in `controller/tmp_set.py`. Recovered files do not name `Y11` or `Y12`.
+- Board copy of `controller/tmp_set.py` is still pending.
 - The plus and minus buttons set the set temperature.
 
 ### Valve relays
@@ -159,7 +166,8 @@ Doaa asked what SPI is used for.
 - `fau` in the code means the valve.
 - Relay 1 pin: `X12`. Relay 2 pin: `X11`.
 - Both relays are active-low. On means the pin is 0. Off means the pin is 1.
-- Old code full travel time: 105 seconds. Old code uses one 105 second time for open and close. Doaa said that is OK for the old code. That 105 is the old code value. It is not a measured time. Measured open and close times are still open. Do not treat 105 as proven.
+- Doaa said 105 seconds was her real measurement. Working config has `open_travel_time` 105 and `close_travel_time` 105. Open uses `open_travel_time`. Close uses `close_travel_time`. A later live check can still update those two config values.
+- Old recovered code used one 105 second time for open and close.
 - Open: relay 2 off, relay 1 on.
 - Close: both relays on.
 - After a timed move, `faucet.py` turns the used relays off.
@@ -206,7 +214,7 @@ Facts stated on that LR230A sheet:
 - Wire colours: 1 = blue, 2 = brown, 3 = white.
 - AC 230 V open/close drawing: N to terminal 1, L to terminal 2, terminal 3 to the switch, other side of the switch to L.
 
-The label notes and the official LR230(-S) sheet agree on LR230, AC 230 V, 4 Nm, and 80 to 110 seconds. The current LR230A sheet disagrees: LR230A, AC 100...240 V, 5 Nm, 90 s / 90°. Write both. Do not pick one as measured.
+The label notes and the official LR230(-S) sheet agree on LR230, AC 230 V, 4 Nm, and 80 to 110 seconds. The current LR230A sheet disagrees: LR230A, AC 100...240 V, 5 Nm, 90 s / 90°. Write both. Do not pick one as Doaa's measurement.
 
 Doaa's terminal notes: 1 = N, 2 = L1, 3 = switched control. The official LR230(-S) sheet shows N, L1, and terminals 1, 2, and 3. The LR230A sheet names 1, 2, and 3 as above. These are stated facts. They are not a live wire check.
 
@@ -219,11 +227,11 @@ Doaa's terminal notes: 1 = N, 2 = L1, 3 = switched control. The official LR230(-
 - Doaa says the sensors are K type. That matches `MAX6675K` boards.
 - Recovered `temp_sens.py` still has a commented import of `adafruit_max31865`. That comment is in the recovered file. It is not the board name from Doaa's photo.
 - Live decode in recovered `temp_sens.py` is MAX6675-style, not MAX31865. The bit math still does not match the MAX6675 sheet. See `docs/sensor-check.md`.
-- A new module is needed later if the board must follow the MAX6675 sheet. Do not edit the recovered file.
+- MAX6675 decode module `controller/max6675.py` is written. It is connected in `controller/temp_sens.py`. Recovered `temp_sens.py` is unchanged. Do not edit the recovered file.
 
 ## Sensor calibration
 
-Doaa thinks the sensors may need calibration. That is a thought to check. It is not a proven fault.
+Doaa thinks the sensors may need calibration. That is a thought to check. It is not a proven fault. The calibration test was not run. This stays pending.
 
 - Sensor 1 is installed. It cannot be brought to the bench.
 - Sensor 2 can be tested offline.
@@ -231,7 +239,7 @@ Doaa thinks the sensors may need calibration. That is a thought to check. It is 
 - Calibrating sensor 2 or the spare probe does not prove the same calibration is valid for installed sensor 1.
 - Each sensor and its board should be checked on its own.
 - Do not invent a calibration method as fact.
-- The MAX6675 sheet gives no user calibration method. The project check with another thermometer is in `docs/sensor-check.md`. That check was not run in this step.
+- The MAX6675 sheet gives no user calibration method. The project check with another thermometer is in `docs/sensor-check.md`. That check was not run.
 
 ## Set temperature and limits
 
@@ -270,7 +278,7 @@ Example of the proportion, with names only:
 
 `open_part = (measured_temp - low_temp) / (high_temp - low_temp)`
 
-Then turn that part into a timed valve position. The old code used 0 to 105 seconds. 105 is the old code value, not a measured time. Use a tested full travel time after that test is done. Do not treat 105 as proven.
+Then turn that part into a timed valve position. Doaa said 105 seconds was her real measurement. Working config uses `open_travel_time` 105 and `close_travel_time` 105. A later live check can still update those two config values. The new timed valve rule is still pending.
 
 Two modes stay:
 
@@ -286,9 +294,9 @@ Both valve outputs are joined. There is no reverse system. The new rule must not
 ## What stays from the old code
 
 - Keep timed steps. The actuator is timed. It is not a true analog valve.
-- Keep timed full travel. The old code used 105 seconds. That is the old code value, not a measured time. Full travel must be tested. Do not treat 105 as proven.
+- Keep timed full travel. Doaa said 105 seconds was her real measurement. Working config has `open_travel_time` and `close_travel_time`, both 105. A later live check can still update those two config values.
 - Keep the two modes on pin `X1`.
-- Keep sensor reading, displays, and relay on/off from the recovered files, unless a later check finds a fault.
+- Keep sensor reading, displays, and relay on/off from the recovered files, unless a later check finds a fault. Working copies are in `controller/`. Live sensor reads in `controller/temp_sens.py` use `controller/max6675.py`.
 - Keep moving the valve by the time difference between the current timed position and the new timed position, as `faucet.py` already does.
 - Everything kept from the old code must have unit tests and must be verified working before it is treated as done.
 
@@ -297,11 +305,13 @@ Both valve outputs are joined. There is no reverse system. The new rule must not
 Do this before any new code can run:
 
 1. Done. A valid `boot.py` is on the board. The recovered file was all `0xFF`. The reset already happened on 2026-12-30. New `boot.py` ran. `main.py` failed because `tmp_set.py` is missing. The valve did not start. Do not write to the board in this plan step.
-2. Restore `tmp_set.py`, or change `main.py` so it does not import the missing file. The old recovered `main.py` cannot start without it. Button code was in that missing file. After restore, `tmp_set.py` must be tested. Doaa will press the buttons and check the values, and will say if there is an issue.
-3. Check the sensor 0 reading. After install, sensors read 0. After uninstall, they worked again. That is a risk to check. The cause is not known from the files.
+2. Done in `controller/`: `tmp_set.py` is written. Board copy and the button test are still pending. Doaa will press the buttons and check the values, and will say if there is an issue.
+3. Check the sensor 0 reading. After install, sensors read 0. After uninstall, they worked again. That is a risk to check. The cause is not known from the files. This test was not run.
 4. Done. Doaa identified the sensor boards as `MAX6675K` from her photo. Earlier photo labels that looked like `MAX31865` were wrong or misread. Record `MAX6675K`.
-5. Check each sensor and its board on its own. Sensor 2 and the spare K type 200 mm probe can be tested offline. Sensor 1 is installed and cannot be brought to the bench. A calibration of sensor 2 or the spare probe does not prove the same calibration for sensor 1. Do not invent a calibration method as fact.
-6. Test full valve travel for open and close. Do not treat 105 seconds as proven. Do not treat a datasheet time or a label time as a measured time.
+5. Check each sensor and its board on its own. Sensor 2 and the spare K type 200 mm probe can be tested offline. Sensor 1 is installed and cannot be brought to the bench. A calibration of sensor 2 or the spare probe does not prove the same calibration for sensor 1. Do not invent a calibration method as fact. This test was not run.
+6. Done as Doaa's measurement. Doaa said 105 seconds was her real measurement. Config has `open_travel_time` and `close_travel_time`, both 105. A later live check can still update those two config values. Do not treat a datasheet time or a label time as Doaa's measurement.
+7. Done. MAX6675 decode module is written and connected in `controller/temp_sens.py`. Recovered `temp_sens.py` is unchanged.
+8. Write the new timed valve rule. This is still pending.
 
 What to check for the 0 reading:
 
@@ -319,10 +329,12 @@ Do not write a cause as fact until those checks are done.
 
 ### Answered
 
-- Display colors: Doaa answered. Blue is inlet. Green is set temp. Red is outlet. Code does not name colors.
+- Display colors: Doaa answered. Blue is inlet. Green is set temp. Red is outlet. Recovered code does not name colors.
 - First tests: the controller is off the heating system.
 - Button pins: plus is `Y11` and `5V`. Minus is `Y12` and `5V`. The button test is still open.
-- Old travel time: old code uses one 105 second time for open and close. Doaa said that is OK for the old code. Measured open and close times are still open.
+- Travel time: Doaa said 105 seconds was her real measurement. Config has `open_travel_time` and `close_travel_time`, both 105. A later live check can still update those two config values.
+- `tmp_set.py`: written in `controller/`. Board copy and the button test are still pending.
+- MAX6675 decode: module is written and connected in `controller/temp_sens.py`. Recovered file unchanged.
 - Low setting: Doaa said the low setting is the lower limit. The lower limit stays 55.
 - High limit: Doaa confirmed the high limit stays 99.
 - Set temperature: it stays between 55 and 99. The plus and minus buttons set it. The set temperature stays, as in her earlier answer. The new rule does not use only the low and high settings.
@@ -337,13 +349,15 @@ Do not write a cause as fact until those checks are done.
 - Sensor 2 hot while the valve is closed: the valve should open. Hot means sensor 2 reached the set temperature.
 - Sensor boards: `MAX6675K`, from Doaa's photo. Not `MAX31865`. Earlier photo labels that looked like `MAX31865` were wrong or misread.
 - Display pins Doaa asked about: code says display 1 is `Y1`/`Y2` and display 2 is `X9`/`X10`.
-- Third display pins: Doaa answered. Clock `Y3`. Data `Y4`. Code does not name display 3.
+- Third display pins: Doaa answered. Clock `Y3`. Data `Y4`. Recovered code does not name display 3. Working `controller/tmp_set.py` uses those pins.
 - SPI: SPI is for the sensor boards. Displays use TM1637 clock and data, not SPI.
 - SPI wire check: Doaa answered. Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`. SO and SCK match the default SPI data-in and clock pins.
 - Unused SPI data-out pins: `X8` and `Y8` are not used. Sensor reads use chip select, clock, and data in only.
 
 ### Still open
 
-- What is the measured full travel time for open, and for close?
-- Do the sensors need calibration? Doaa thinks they may. This stays an open check. Do not invent a calibration method as fact.
-- After `tmp_set.py` restore, do the buttons and values work? Doaa will press the buttons and check the values, and will say if there is an issue.
+- Why did sensors read 0 after install? That check was not run. Do not treat a cause as known.
+- Do the sensors need calibration? Doaa thinks they may. This stays an open check. The calibration test was not run. Do not invent a calibration method as fact.
+- After board copy of `tmp_set.py`, do the buttons and values work? The button test was not run. Doaa will press the buttons and check the values, and will say if there is an issue.
+- The new timed valve rule is still pending.
+- A later live check can still update `open_travel_time` and `close_travel_time`.
