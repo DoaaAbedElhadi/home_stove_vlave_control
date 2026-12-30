@@ -39,6 +39,7 @@ config.tmp_set['minus_pin'] = 'Y11'
 config.tmp_set['hold_delay'] = 0.6
 config.tmp_set['hold_repeat'] = 0.2
 # Display 3 shows the set temperature. Clock Y3, data Y4.
+# Two digits for 55 to 99. Third digit off. Rightmost digit is the mode.
 config.tmp_set['display_clk'] = 'Y3'
 config.tmp_set['display_dio'] = 'Y4'
 
