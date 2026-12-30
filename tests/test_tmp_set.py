@@ -179,6 +179,27 @@ class SetTempButtonTest(unittest.TestCase):
         self.press_and_release(self.plus)
         self.assertEqual(self.tmp.control.set_temp, 99)
 
+    def test_hi_and_lo_blink_3_times_with_half_second_gap(self):
+        self.tmp.control.set_temp = 99
+        self.tmp.control.show_temp()
+        self.display.shown = []
+        self.sleep.calls = []
+        self.assertEqual(self.tmp.control.change(1), 99)
+        self.assertEqual(self.display.blink_texts(), ['HI', 'HI', 'HI'])
+        self.assertEqual(self.display.shown[:6], ['HI', '', 'HI', '', 'HI', ''])
+        self.assertEqual(self.sleep.calls, [0.5, 0.5, 0.5, 0.5, 0.5, 0.5])
+        self.assertEqual(self.display.shown[-1], '99')
+
+        self.tmp.control.set_temp = 55
+        self.tmp.control.show_temp()
+        self.display.shown = []
+        self.sleep.calls = []
+        self.assertEqual(self.tmp.control.change(-1), 55)
+        self.assertEqual(self.display.blink_texts(), ['LO', 'LO', 'LO'])
+        self.assertEqual(self.display.shown[:6], ['LO', '', 'LO', '', 'LO', ''])
+        self.assertEqual(self.sleep.calls, [0.5, 0.5, 0.5, 0.5, 0.5, 0.5])
+        self.assertEqual(self.display.shown[-1], '55')
+
 
 class SetTempPinTest(unittest.TestCase):
     def test_plus_minus_and_display_3_pins(self):
@@ -195,6 +216,7 @@ class SetTempPinTest(unittest.TestCase):
         self.assertEqual(config.tmp_set.max, 99)
         self.assertEqual(config.tmp_set.default, 75)
         self.assertEqual(config.tmp_set.wrn_blk_times, 3)
+        self.assertEqual(config.tmp_set.wrn_blk_delay, 0.5)
         self.assertEqual(config.tmp_set.hold_delay, 0.6)
         self.assertEqual(config.tmp_set.hold_repeat, 0.2)
 
