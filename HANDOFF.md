@@ -6,13 +6,36 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
-- Recorded Doaa's pin answers in `plans/stove-valve-control.plan.md`.
-- Display 3: clock `Y3`, data `Y4`.
-- Sensor 1: chip select `X5`, SO `X7`, SCK `X6`.
-- Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`.
-- Marked third display pins and the SPI wire check as answered.
-- Left these open: measured travel, calibration, button test.
+- Wrote new `controller/tmp_set.py`. There was no old `tmp_set.py` to restore.
+- Put the working code in `controller/`.
+- Left `recovered-pyboard/` unchanged.
+- Added `open_travel_time` and `close_travel_time`, both 105. Doaa said 105 was her real measurement.
+- Saved the last set point in `set_temp.txt`.
+- Added unit tests that run without the pyboard: `python3 scripts/run_unit_tests.py`.
+- Added the regression map in `regression/record.md`.
 - Did not write to the physical pyboard. Did not run the valve.
+
+## Working code folder
+
+Use `controller/` for later board copies. Do not copy files from `recovered-pyboard/` except as a record of the old board.
+
+- `controller/tmp_set.py`: set temperature, buttons, display 3, save file
+- `controller/config.py`: recovered values, plus the two travel times
+- `controller/main.py`: recovered loop, using `open_travel_time`
+- `controller/faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`
+- `controller/relay.py`, `controller/temp_sens.py`, `controller/tm1637.py`: copies of recovered modules
+
+## Set temperature rules
+
+- Plus button: `Y11` and `5V`
+- Minus button: `Y12` and `5V`
+- A press joins the pin to `5V`, so the code treats a high pin as pressed
+- Display 3: clock `Y3`, data `Y4`. This is the set temperature display
+- Set temp stays between 55 and 99
+- Last set point is saved in `set_temp.txt` and read on start
+- Empty file: start at 75 and blink 3 times
+- Above 99: blink HI 3 times and return to 99
+- Below 55: blink LO 3 times and return to 55
 
 ## What `boot.py` does
 
@@ -45,12 +68,6 @@ Boot order: https://docs.micropython.org/en/latest/pyboard/general.html
 
 USB modes: https://docs.micropython.org/en/latest/library/pyb.html
 
-## `tmp_set.py` is still missing
-
-`main.py` still imports `from tmp_set import TMPSET`. `tmp_set.py` is still missing. It was not invented.
-
-A valid `boot.py` lets the board start. `main.py` still cannot run until `tmp_set.py` is restored, or `main.py` is changed so it no longer needs that file.
-
 ## Recovered board files
 
 Still in `recovered-pyboard/`:
@@ -65,7 +82,7 @@ Still in `recovered-pyboard/`:
 - `lastÿÿýÿ.txt` (2 bytes, ASCII `98`)
 - `boot.py` (broken, all `0xFF`)
 
-## Pin names from the recovered code
+## Pin names
 
 - Mode: `X1` input. Active sensors = mode + 1.
 - Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Old comment: upper sensor. Code bus: `SPI(1)`.
@@ -74,28 +91,37 @@ Still in `recovered-pyboard/`:
 - Sensor boards: `MAX6675K`, from Doaa's photo.
 - Display 1: CLK `Y1`, DIO `Y2`.
 - Display 2: CLK `X9`, DIO `X10`.
-- Display 3: clock `Y3`, data `Y4`. Doaa answered these pins. Code does not name display 3.
+- Display 3: clock `Y3`, data `Y4`. Set temperature display.
 - Displays use TM1637 clock and data, not SPI.
 - Display colors from Doaa: blue inlet, green set temp, red outlet.
-- Plus button: `Y11` and `5V`. Minus button: `Y12` and `5V`. Button test is still open.
-- Set temperature: between 55 and 99, set by the plus and minus buttons. Lower limit 55. High limit 99.
-- Below 55: blink LO 3 times and return to 55. Above 99: blink HI 3 times and return to 99.
-- Last set temperature: save in `set_temp.txt` and read on start. Old `last_tmp.txt` is not the new file name.
+- Plus button: `Y11` and `5V`. Minus button: `Y12` and `5V`.
 - Faucet relays: `X12` and `X11`. Both active-low.
-- Old code travel time: one 105 second value for open and close. Measured times are still open.
+- Travel times in working config: `open_travel_time` 105, `close_travel_time` 105.
 
 ## How to test
 
 Do not write these files to the board yet. Do not run the valve.
 
-This step only recorded Doaa's display 3 pins and sensor SPI pins in the plan. It did not write to the pyboard. It did not probe the live board.
+Computer tests, no pyboard:
+
+```
+python3 scripts/run_unit_tests.py
+```
+
+The regression map is in `regression/record.md`.
 
 When a later session is allowed to copy files to the board:
 
 1. Keep the controller off the heating system. First tests use that.
 2. Copy the new root `boot.py` to the board. Do not copy `recovered-pyboard/boot.py`.
-3. Leave USB drive mode on, so the board still appears as a USB drive.
-4. Power the board with no computer attached and confirm it boots. `main.py` will still fail until `tmp_set.py` is handled.
-5. Use room temperature, or cold or hot water that Doaa brings.
-6. Check the water temperature with another thermometer.
-7. Do not treat this as a working release.
+3. Copy the files from `controller/` to the board. Do not copy `recovered-pyboard/`.
+4. Leave USB drive mode on, so the board still appears as a USB drive.
+5. Power the board with no computer attached.
+6. Check display 3. If `set_temp.txt` is empty, it should start at 75 and blink 3 times.
+7. Press plus (`Y11`) and minus (`Y12`). The set temp should stay between 55 and 99.
+8. Try to go above 99. Display 3 should blink HI 3 times and show 99.
+9. Try to go below 55. Display 3 should blink LO 3 times and show 55.
+10. Power off and on. The last set temp should come back from `set_temp.txt`.
+11. Use room temperature, or cold or hot water that Doaa brings.
+12. Check the water temperature with another thermometer.
+13. Do not treat this as a working release until Doaa checks the buttons on the board.

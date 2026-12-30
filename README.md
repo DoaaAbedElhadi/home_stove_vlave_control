@@ -1,7 +1,12 @@
 # home_stove_vlave_control
 
-Recovered pyboard code and project notes for the stove 3-way valve.
+Recovered pyboard code and working controller code for the stove 3-way valve.
 
 Start with `HANDOFF.md`.
+
+- Working code: `controller/`
+- Recovered board copy: `recovered-pyboard/`
+- Unit tests: `python3 scripts/run_unit_tests.py`
+- Regression map: `regression/record.md`
 
 The replacement `boot.py` is at the repo root. The broken recovered copy stays in `recovered-pyboard/boot.py`.
