@@ -5,6 +5,7 @@
 # On start, both sensor displays show their start value.
 # Mode 1 still shows sensor 2. Leaving mode 2 does not leave ----.
 # Green set-temp display: two digits, third digit off, mode on the right.
+# Mode switch is 3-state: 1, middle, 2. Middle keeps the latest stable mode.
 
 from time import sleep
 from temp_sens import SENSOR
@@ -14,6 +15,7 @@ from config import config
 from machine import Pin
 from faucet import FAU
 from valve_rule import target_position
+from mode_switch import ModeSwitch
 
 
 class Main():
@@ -34,18 +36,33 @@ class Main():
         self.temp_sensor_2.get_temp()
         self.fau = FAU()
         self.tmp_set = TMPSET()
-        # Pin X1 value 0 is one sensor. Pin value 1 is two sensors.
-        self.tmp_set.set_mode(Main.MODE.value() + 1)
+        # 3-state switch on X1. No latest mode yet: start in mode 1.
+        self.mode_switch = ModeSwitch()
+        self._apply_mode(self._read_mode())
 
         self.sens2_initialized = False
+
+    def _read_mode(self):
+        # Sample a few times. Mixed samples mean the middle position.
+        samples = []
+        count = 0
+        while count < 3:
+            samples.append(Main.MODE.value())
+            count += 1
+        return self.mode_switch.update_samples(samples)
+
+    def _apply_mode(self, active_sensors):
+        DISPLAY.ACTIVE_SENSORS = active_sensors
+        # Rightmost green digit: 1 for one sensor, 2 for two sensors.
+        self.tmp_set.set_mode(DISPLAY.ACTIVE_SENSORS)
 
     def run(self):
         while True:
 
-            mode = Main.MODE.value()
-            DISPLAY.ACTIVE_SENSORS = mode + 1
-            # Rightmost green digit: 1 for one sensor, 2 for two sensors.
-            self.tmp_set.set_mode(DISPLAY.ACTIVE_SENSORS)
+            active_sensors = self._read_mode()
+            self._apply_mode(active_sensors)
+            # mode 0 means one sensor. mode 1 means two sensors.
+            mode = 1 if active_sensors == 2 else 0
             print('MODE: {} => Active sensors: {}'.format(mode, DISPLAY.ACTIVE_SENSORS))
 
             current_tmp_1 = self.temp_sensor_1.get_temp()

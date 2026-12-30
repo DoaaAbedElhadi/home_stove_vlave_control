@@ -220,15 +220,15 @@ class TM1637(object):
         self.write(segs)
 
     def show(self, string, colon=False):
-        # Clear all 4 digits, then show the text.
+        # Write all 4 digits in one pass. Do not blank first.
+        # A blank-then-write refresh made all 3 displays flash.
+        # show('') still writes 4 blanks, so a real blink can clear.
         # The old loop encoded `string` twice, so show('') wrote nothing
         # and the last text stayed on. That hid HI and LO blinks.
         text = '    ' if not string else string
         if len(text) < 4:
             text = text + (' ' * (4 - len(text)))
         text = text[:4]
-        blank = self.encode_string('    ')
-        self.write(blank[:4])
         segments = self.encode_string(text)
         if len(segments) > 1 and colon:
             segments[1] |= 128

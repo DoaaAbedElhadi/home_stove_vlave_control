@@ -115,6 +115,7 @@ class TempSensDisplayStartTest(unittest.TestCase):
         display_1 = FakeTempDisplay()
         display_2 = FakeTempDisplay()
         DISPLAY.DEVICES = {}
+        DISPLAY.WRAPPERS = {}
         first = DISPLAY(1, display=display_1)
         second = DISPLAY(2, display=display_2)
         self.assertEqual(display_1.shown[-1], str(config.temp_sens.fault_data))
@@ -129,6 +130,7 @@ class TempSensDisplayStartTest(unittest.TestCase):
     def test_leaving_two_sensor_mode_shows_start_value_not_dashes(self):
         display_2 = FakeTempDisplay()
         DISPLAY.DEVICES = {}
+        DISPLAY.WRAPPERS = {}
         DISPLAY(2, display=display_2)
         display_2.temperature(25)
         DISPLAY.reset_display(2)
@@ -146,6 +148,28 @@ class TempSensDisplayStartTest(unittest.TestCase):
         # Sensor displays still show temperatures. Mode is on the green display.
         self.assertIn('self.temp_sensor_1.get_temp()', source)
         self.assertIn('self.tmp_set.set_mode(DISPLAY.ACTIVE_SENSORS)', source)
+
+    def test_sensor_display_refresh_does_not_blank_first(self):
+        display_1 = FakeTempDisplay()
+        DISPLAY.DEVICES = {}
+        DISPLAY.WRAPPERS = {}
+        wrapper = DISPLAY(1, display=display_1)
+        display_1.shown = []
+        wrapper.display_temp(25)
+        self.assertEqual(display_1.temps, [25])
+        self.assertNotIn('', display_1.shown)
+        wrapper.display_temp(25)
+        self.assertEqual(display_1.temps, [25])
+
+    def test_display_temp_source_does_not_blank_first(self):
+        handle = open(TEMP_SENS_PATH, 'r')
+        source = handle.read()
+        handle.close()
+        start = source.index('def display_temp')
+        end = source.index('def reset_display')
+        body = source[start:end]
+        self.assertNotIn("self.display.show('')", body)
+        self.assertIn('self.display.temperature(temp)', body)
 
 
 if __name__ == '__main__':

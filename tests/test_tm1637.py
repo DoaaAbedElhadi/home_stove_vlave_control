@@ -73,15 +73,15 @@ class Tm1637ShowTest(unittest.TestCase):
         self.assertEqual(self.display.writes[-1], self.blank_segments())
         self.assertEqual(len(self.display.writes[-1]), 4)
 
-    def test_show_lo_clears_then_writes_lo(self):
+    def test_show_lo_writes_lo_without_blank_first(self):
         self.display.show('LO')
-        self.assertGreaterEqual(len(self.display.writes), 2)
-        self.assertEqual(self.display.writes[0], self.blank_segments())
+        self.assertEqual(len(self.display.writes), 1)
         shown = self.display.writes[-1]
         expected = [int(value) for value in self.display.encode_string('LO  ')]
         self.assertEqual(shown, expected)
         self.assertEqual(shown[0], self.display.encode_char('L'))
         self.assertEqual(shown[1], self.display.encode_char('O'))
+        self.assertNotEqual(shown, self.blank_segments())
 
     def test_show_set_temp_leaves_third_digit_off_and_mode_on_right(self):
         self.display.show('75 1')
@@ -99,15 +99,22 @@ class Tm1637ShowTest(unittest.TestCase):
         self.assertEqual(shown[2], self.display.encode_char(' '))
         self.assertEqual(shown[3], self.display.encode_char('2'))
 
-    def test_show_hi_clears_then_writes_hi(self):
+    def test_show_hi_writes_hi_without_blank_first(self):
         self.display.show('HI')
-        self.assertGreaterEqual(len(self.display.writes), 2)
-        self.assertEqual(self.display.writes[0], self.blank_segments())
+        self.assertEqual(len(self.display.writes), 1)
         shown = self.display.writes[-1]
         expected = [int(value) for value in self.display.encode_string('HI  ')]
         self.assertEqual(shown, expected)
         self.assertEqual(shown[0], self.display.encode_char('H'))
         self.assertEqual(shown[1], self.display.encode_char('I'))
+        self.assertNotEqual(shown, self.blank_segments())
+
+    def test_show_does_not_blank_before_a_refresh(self):
+        self.display.show('75 1')
+        self.display.writes = []
+        self.display.show('75 1')
+        self.assertEqual(len(self.display.writes), 1)
+        self.assertNotEqual(self.display.writes[0], self.blank_segments())
 
     def test_working_tm1637_is_not_the_recovered_copy(self):
         working = os.path.join(CONTROLLER, 'tm1637.py')
@@ -116,6 +123,7 @@ class Tm1637ShowTest(unittest.TestCase):
         recovered_text = open(recovered, 'r').read()
         self.assertNotEqual(working_text, recovered_text)
         self.assertIn("text = '    ' if not string else string", working_text)
+        self.assertIn('Do not blank first', working_text)
         self.assertIn('segments = self.encode_string(string)', recovered_text)
 
 

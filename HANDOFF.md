@@ -6,19 +6,19 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
-Doaa said LO was not seen blinking. The green set-temperature display was also updated. Working code in `controller/` was changed. The new files were not copied to the board.
+Doaa tested the board. These issues were found, and the working code in `controller/` was updated. The new files were not copied to the board.
 
-- HI and LO now blink 3 times, with 0.5 seconds between each blink. After that, the set temp returns to 99 or 55.
-- Working `controller/tm1637.py` `show()` now clears all 4 digits, then writes the text. The old loop wrote the same text twice, so `show('')` left the last text on. That hid the blink.
-- `recovered-pyboard/tm1637.py` was not changed.
-- Green display 3, clock `Y3`, data `Y4`: set temp is 55 to 99, so two digits. The third digit stays off. The rightmost digit shows the mode: `1` for one sensor, `2` for two sensors. Example: `75 1`.
-- Mode comes from pin `X1`. Pin value 0 is one sensor. Pin value 1 is two sensors. The right digit shows `mode + 1`.
-- Middle and bottom sensor displays still show temperatures. Display 1 stays CLK `Y1` DIO `Y2`. Display 2 stays CLK `X9` DIO `X10`.
-- Plus stays `Y12`. Minus stays `Y11`.
+- All 3 displays kept blinking for a very short time. Working `controller/tm1637.py` `show()` now writes all 4 digits in one pass. It does not blank first. `show('')` still writes 4 blanks, so a real HI or LO blink can clear. Sensor displays no longer blank before each temperature refresh. The green set-temp display redraws only when the value or the mode changes.
+- Display 1 blinked HI and LO at the limits, but HI/LO and the set temperature were swapped in order. The set temperature now shows normally. HI or LO blinks only when a limit is hit: 3 times, 0.5 seconds apart, then the display returns to the set temperature.
+- The mode switch is a 3-state toggle: 1, middle, 2. The middle position kept switching between mode 1 and mode 2. Working code now keeps the latest stable mode. If there is no latest mode yet, it uses mode 1. Pin `X1` stays the mode pin. Pin value 0 is treated as mode 1. Pin value 1 is treated as mode 2. A mixed or changing reading is treated as middle.
+- Sensor readings from this board test, recorded only. No calibration fix was added.
+  - Other thermometers: 21.6, 22.6, 23
+  - Sensor 1 shows 26
+  - Sensor 2 shows 25
 - `recovered-pyboard/` was not changed.
-- Unit tests: `python3 scripts/run_unit_tests.py`. 73 tests, all passed. Map is in `regression/record.md`.
+- Unit tests: `python3 scripts/run_unit_tests.py`. 86 tests, all passed. Map is in `regression/record.md`.
 
-Earlier board issues still stand. Those earlier fixes are also not on the board yet: plus and minus swap, hold-to-repeat, both sensor start values, and the timed valve clamp.
+Earlier board issues still stand. Those earlier fixes are also not on the board yet: plus and minus swap, hold-to-repeat, both sensor start values, the timed valve clamp, and the green mode digit.
 
 ## Display colors and pins
 
@@ -37,6 +37,8 @@ Green display layout:
 - Digit 3: off
 - Digit 4, rightmost: `1` for one sensor, `2` for two sensors
 
+Displays should stay steady. They should not flash on each refresh.
+
 ## Set temperature rules
 
 - Plus button: `Y12` and `5V`
@@ -47,8 +49,20 @@ Green display layout:
 - Set temp stays between 55 and 99
 - Last set point is saved in `set_temp.txt` and read on start
 - Empty file: start at 75 and blink 3 times
+- Show the set temperature normally
 - Above 99: blink HI 3 times, with 0.5 seconds between each blink, and return to 99
 - Below 55: blink LO 3 times, with 0.5 seconds between each blink, and return to 55
+- HI and LO blink only when a limit is hit
+
+## Mode switch
+
+- Pin: `X1`, input
+- 3 positions: 1, middle, 2
+- Position 1: mode 1, one sensor
+- Position 2: mode 2, two sensors
+- Middle: keep the latest stable mode
+- No latest mode yet: use mode 1
+- Code: `controller/mode_switch.py`
 
 ## Valve rule
 
@@ -60,19 +74,30 @@ Green display layout:
 - Mode 1 uses sensor 1
 - Mode 2 uses the agreed two-sensor order
 
+## Sensor readings from this test
+
+These numbers are a record. They are not a calibration.
+
+- Other thermometers: 21.6, 22.6, 23
+- Sensor 1 display: 26
+- Sensor 2 display: 25
+
+Do not invent a calibration fix from these numbers. Calibration stays pending. See `docs/sensor-check.md`.
+
 ## Working code folder
 
 Use `controller/` for later board copies. Do not copy files from `recovered-pyboard/` except as a record of the old board.
 
-- `controller/tmp_set.py`: set temperature, buttons, hold-to-repeat, display 3, save file, mode digit
+- `controller/tmp_set.py`: set temperature, buttons, hold-to-repeat, display 3, save file, mode digit, HI/LO order
+- `controller/mode_switch.py`: 3-state mode hold. Middle keeps the latest stable mode
 - `controller/valve_rule.py`: timed valve proportion, clamp, two-sensor order
 - `controller/max6675.py`: MAX6675 datasheet decode
-- `controller/temp_sens.py`: live reads use `max6675.py`. Display pins stay the same
+- `controller/temp_sens.py`: live reads use `max6675.py`. Display pins stay the same. Sensor displays do not blank on each refresh
 - `controller/config.py`: recovered values, plus the two travel times, swapped button pins, and 0.5 second blink gap
-- `controller/main.py`: shows both sensor displays, uses `valve_rule.py`, writes the mode on the green display
+- `controller/main.py`: shows both sensor displays, uses `valve_rule.py`, writes the mode on the green display, holds the 3-state mode
 - `controller/faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`, clamp 0 to full travel
 - `controller/relay.py`: copy of the recovered module
-- `controller/tm1637.py`: working display driver. `show()` clears all 4 digits, then writes the text
+- `controller/tm1637.py`: working display driver. `show()` writes all 4 digits. It does not blank first
 
 ## What `boot.py` does
 
@@ -121,7 +146,7 @@ Still in `recovered-pyboard/`:
 
 ## Pin names
 
-- Mode: `X1` input. Active sensors = mode + 1. Green rightmost digit shows that number.
+- Mode: `X1` input. 3-state switch: 1, middle, 2. Active sensors = held mode. Green rightmost digit shows that number.
 - Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Old comment: upper sensor. Code bus: `SPI(1)`.
 - Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`. Old comment: lower sensor. Code bus: `SPI(2)`.
 - SPI is for the sensor boards. `X8` and `Y8` are not used.
@@ -144,24 +169,26 @@ Computer tests, no pyboard:
 python3 scripts/run_unit_tests.py
 ```
 
-That checks HI and LO blink 3 times with 0.5 seconds between blinks, return to 99 or 55, the green display layout, the button swap, hold-to-repeat, both sensor display start values, the valve proportion, and the clamp. It does not use the pyboard.
+That checks steady display writes, HI and LO order, the 3-state mode hold, HI and LO blink 3 times with 0.5 seconds between blinks, return to 99 or 55, the green display layout, the button swap, hold-to-repeat, both sensor display start values, the valve proportion, and the clamp. It does not use the pyboard.
 
 The regression map is in `regression/record.md`.
 
 When a later session is allowed to copy files to the board:
 
 1. Keep the controller off the heating system. First tests use that.
-2. Copy the files from `controller/` to the board. Do not copy `recovered-pyboard/`. Also copy `valve_rule.py`. Copy working `tm1637.py`, because `show()` now clears the display.
+2. Copy the files from `controller/` to the board. Do not copy `recovered-pyboard/`. Also copy `valve_rule.py`, `mode_switch.py`, and working `tm1637.py`.
 3. Leave USB drive mode on, so the board still appears as a USB drive.
 4. Power the board with no computer attached.
-5. On start, both sensor displays should show their start value, then the sensor readings.
-6. Top green display: two digit set temp, third digit off, rightmost digit `1` or `2`. If `set_temp.txt` is empty, it should start at 75 and blink 3 times.
-7. Press plus (`Y12`) and minus (`Y11`). Plus should increase. Minus should decrease. Hold should keep changing the value.
-8. Try to go above 99. Display 3 should blink HI 3 times, with 0.5 seconds between each blink, and show 99.
-9. Try to go below 55. Display 3 should blink LO 3 times, with 0.5 seconds between each blink, and show 55.
-10. Switch to 2-sensor mode. The green rightmost digit should show `2`. Switch back to 1-sensor mode. It should show `1`. Sensor displays should still show temperatures.
-11. Switch to 2-sensor mode, then back to 1-sensor mode. The bottom display should not stay on a wrong leftover `----`.
-12. Room temp near 25 should keep the valve target at 0, not a negative number.
-13. Use room temperature, or cold or hot water that Doaa brings.
-14. Check the water temperature with another thermometer.
-15. Do not treat this as a working release until Doaa checks the new board copy.
+5. All 3 displays should stay steady. They should not blink for a very short time.
+6. On start, both sensor displays should show their start value, then the sensor readings.
+7. Top green display: two digit set temp, third digit off, rightmost digit `1` or `2`. The set temperature should show normally. If `set_temp.txt` is empty, it should start at 75 and blink 3 times.
+8. Press plus (`Y12`) and minus (`Y11`). Plus should increase. Minus should decrease. Hold should keep changing the value.
+9. Try to go above 99. Display 3 should show the set temperature, blink HI 3 times, with 0.5 seconds between each blink, and return to 99.
+10. Try to go below 55. Display 3 should show the set temperature, blink LO 3 times, with 0.5 seconds between each blink, and return to 55.
+11. Mode switch: put it on 1. Mode should stay 1. Put it on 2. Mode should stay 2. Put it in the middle. Mode should keep the latest stable mode. If the board starts with the switch in the middle, mode should be 1.
+12. Switch to 2-sensor mode, then back to 1-sensor mode. The bottom display should not stay on a wrong leftover `----`.
+13. Room temp near 25 should keep the valve target at 0, not a negative number.
+14. Use room temperature, or cold or hot water that Doaa brings.
+15. Check the water temperature with another thermometer.
+16. This test recorded other thermometers 21.6, 22.6, 23. Sensor 1 showed 26. Sensor 2 showed 25. Do not treat that as a calibration.
+17. Do not treat this as a working release until Doaa checks the new board copy.
