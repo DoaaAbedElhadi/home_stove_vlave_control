@@ -1,6 +1,6 @@
 ---
 name: Stove valve control
-overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves. Restore broken board files before any new code can run. Record the pin and wiring map from the recovered code and from Doaa. Record the Belimo LR230 label notes and the official datasheet facts. Record the confirmed lower limit 55, high limit 99, and set temperature rules. Record LO blink 3 times and return to 55. Record the save file set_temp.txt. Record two-sensor mode, MAX6675K sensor boards, display pins, and what SPI is for. Test kept old code, tmp_set.py restore, full valve travel, and each sensor on its own.
+overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves. Restore broken board files before any new code can run. Record the pin and wiring map from the recovered code and from Doaa. Record the Belimo LR230 label notes and the official datasheet facts. Record the confirmed lower limit 55, high limit 99, and set temperature rules. Record LO blink 3 times and return to 55. Record the save file set_temp.txt. Record two-sensor mode, MAX6675K sensor boards, display pins, and what SPI is for. Record display 3 clock Y3 and data Y4. Record sensor 1 pins chip select X5, SO X7, SCK X6. Record sensor 2 pins chip select Y5, SO Y7, SCK Y6. Test kept old code, tmp_set.py restore, full valve travel, and each sensor on its own.
 todos:
   - id: restore-boot
     content: boot.py is on the board. The reset already happened on 2026-12-30. New boot.py ran. main.py failed because tmp_set.py is missing. The valve did not start.
@@ -68,7 +68,7 @@ Copies are in `/Users/tahamassalha/stove_valve/recovered-pyboard/` and in the Gi
 
 ## Pin and wiring map
 
-This map uses the recovered code, Doaa's notes, and the pyboard v1.1 SPI pin names. Wires were not checked on the live board in this step.
+This map uses the recovered code, Doaa's notes, Doaa's pin answers, and the pyboard v1.1 SPI pin names. This plan step did not probe the live board. Do not write to the pyboard.
 
 ### Board and power
 
@@ -91,9 +91,11 @@ This map uses the recovered code, Doaa's notes, and the pyboard v1.1 SPI pin nam
 - Length: 200 mm.
 - Thread: 3/4 inch.
 - Place: installed on the upper hot outlet tube.
-- Chip-select: `X5`.
+- Chip-select: `X5`. Doaa confirmed chip select `X5`.
+- SO: `X7`. SCK: `X6`. Doaa answered these.
 - Code bus: `SPI(1)`.
 - Default pyboard v1.1 SPI(1) pins: `X6` clock, `X7` data in, `X8` data out. The recovered code does not name `X6`, `X7`, or `X8`. Those names come from the board pinout for `SPI(1)`.
+- Doaa named SCK `X6` and SO `X7`. Those match the default clock and data-in pins. Doaa did not name `X8`.
 - Display: CLK `Y1`, DIO `Y2`.
 - Offline test: a short K type probe can replace sensor 1.
 - Sensor 1 is installed. It cannot be brought to the bench.
@@ -104,9 +106,11 @@ This map uses the recovered code, Doaa's notes, and the pyboard v1.1 SPI pin nam
 - Length: 50 mm.
 - Thread: 1/2 inch.
 - Place: not installed. It can be tested offline.
-- Chip-select: `Y5`.
+- Chip-select: `Y5`. Doaa confirmed chip select `Y5`.
+- SO: `Y7`. SCK: `Y6`. Doaa answered these.
 - Code bus: `SPI(2)`.
 - Default pyboard v1.1 SPI(2) pins: `Y6` clock, `Y7` data in, `Y8` data out. A comment in recovered `temp_sens.py` names `Y6` and `Y7`. The live code does not set those pins by name. It opens `SPI(2)`.
+- Doaa named SCK `Y6` and SO `Y7`. Those match the default clock and data-in pins, and the comment in recovered `temp_sens.py`. Doaa did not name `Y8`.
 - Display: CLK `X9`, DIO `X10`.
 
 ### Spare probe
@@ -122,18 +126,22 @@ Doaa asked what SPI is used for.
 - SPI is for the sensor boards.
 - Sensor 1 uses `SPI(1)`. Sensor 2 uses `SPI(2)`.
 - Displays use TM1637 clock and data. Displays do not use SPI.
-- Whether the live SPI wires sit on the default pins is still an open wire check.
+- SPI wire check: answered by Doaa.
+- Sensor 1: chip select `X5`, SO `X7`, SCK `X6`.
+- Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`.
+- SO and SCK sit on the default SPI data-in and clock pins. Doaa did not name `X8` or `Y8`.
 
 ### Displays
 
 - Code drives two displays only.
 - Display 1: CLK `Y1`, DIO `Y2`. Code uses this for sensor 1.
 - Display 2: CLK `X9`, DIO `X10`. Code uses this for sensor 2.
-- Doaa asked which pins drive the other 2 displays. Code says display 1 is `Y1`/`Y2` and display 2 is `X9`/`X10`.
+- Display 3: clock `Y3`, data `Y4`. Doaa answered these pins.
+- Doaa asked which pins drive the other 2 displays. Code says display 1 is `Y1`/`Y2` and display 2 is `X9`/`X10`. Display 3 pins come from Doaa.
 - Doaa answered the display colors: blue is inlet, green is set temp, red is outlet.
-- Code does not name colors.
+- Code does not name colors. Code does not name display 3.
 - Displays use TM1637 clock and data. They do not use SPI.
-- Third display pins are unknown. The recovered files do not name a third CLK or DIO pair. Color answers do not name those pins.
+- Third display pins are answered: clock `Y3`, data `Y4`. The recovered files do not name a third CLK or DIO pair.
 
 ### Buttons
 
@@ -293,7 +301,7 @@ What to check for the 0 reading:
 - Whether sensor 1 and sensor 2 are swapped.
 - Whether the displays show 0, or a fault mark such as `----`.
 - Whether the board still reads the sensors when they are off the pipes.
-- Whether install work moved or pinched the SPI or chip-select wires (`X5`, `Y5`).
+- Whether install work moved or pinched the SPI or chip-select wires. Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`.
 - Whether a short K type probe on sensor 1 reads a real room temperature offline.
 
 Do not write a cause as fact until those checks are done.
@@ -302,7 +310,7 @@ Do not write a cause as fact until those checks are done.
 
 ### Answered
 
-- Display colors: Doaa answered. Blue is inlet. Green is set temp. Red is outlet. Code does not name colors. Third display pins are still unknown.
+- Display colors: Doaa answered. Blue is inlet. Green is set temp. Red is outlet. Code does not name colors.
 - First tests: the controller is off the heating system.
 - Button pins: plus is `Y11` and `5V`. Minus is `Y12` and `5V`. The button test is still open.
 - Old travel time: old code uses one 105 second time for open and close. Doaa said that is OK for the old code. Measured open and close times are still open.
@@ -318,13 +326,13 @@ Do not write a cause as fact until those checks are done.
 - Two-sensor mode: the valve follows both sensors. There is a delta between them. The delta is not constant. Do not invent a delta number.
 - Sensor 2 hot while the valve is closed: the valve should open. Hot means sensor 2 reached the set point at least.
 - Sensor boards: `MAX6675K`, from Doaa's photo. Not `MAX31865`. Earlier photo labels that looked like `MAX31865` were wrong or misread.
-- Display pins Doaa asked about: code says display 1 is `Y1`/`Y2` and display 2 is `X9`/`X10`. Third display pins are still unknown.
-- SPI: SPI is for the sensor boards. Displays use TM1637 clock and data, not SPI. The SPI wire check is still open.
+- Display pins Doaa asked about: code says display 1 is `Y1`/`Y2` and display 2 is `X9`/`X10`.
+- Third display pins: Doaa answered. Clock `Y3`. Data `Y4`. Code does not name display 3.
+- SPI: SPI is for the sensor boards. Displays use TM1637 clock and data, not SPI.
+- SPI wire check: Doaa answered. Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`. SO and SCK match the default SPI data-in and clock pins. Doaa did not name `X8` or `Y8`.
 
 ### Still open
 
 - What is the measured full travel time for open, and for close?
 - Do the sensors need calibration? Doaa thinks they may. This stays an open check. Do not invent a calibration method as fact.
 - After `tmp_set.py` restore, do the buttons and values work? Doaa will press the buttons and check the values, and will say if there is an issue.
-- What pins drive the third display?
-- Are SPI wires on the default pins `X6`/`X7`/`X8` and `Y6`/`Y7`/`Y8`?
