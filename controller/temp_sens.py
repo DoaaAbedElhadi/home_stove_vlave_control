@@ -7,9 +7,13 @@
 # The old FACTOR/FIX correction is not used. Those numbers belong
 # to the recovered decode.
 #
-# Display pins stay the same:
-#   Display 1: CLK Y1, DIO Y2
-#   Display 2: CLK X9, DIO X10
+# Display pins stay the same. Live check: sensor 1 showed on the middle display.
+#   Display 1: CLK Y1, DIO Y2. Middle, red, sensor 1.
+#   Display 2: CLK X9, DIO X10. Bottom, red, sensor 2.
+#   Display 3: clock Y3, data Y4. Top, green, set temperature.
+# There is no blue display. One green and two red.
+# On start, both sensor displays show their start value.
+# Leaving 2-sensor mode keeps that start or current value. It does not leave ----.
 # Sensor SPI stays the same:
 #   Sensor 1: SPI(1), chip select from main.py (X5)
 #   Sensor 2: SPI(2), chip select from main.py (Y5)
@@ -48,6 +52,8 @@ class DISPLAY():
     ACTIVE_SENSORS = 1
     VAL1 = config.temp_sens.fault_data
     VAL2 = config.temp_sens.fault_data
+    # Recovered display init shows this start value on both sensor displays.
+    START_VALUE = config.temp_sens.fault_data
 
     def __init__(self, sensor=None, display=None):
 
@@ -65,9 +71,13 @@ class DISPLAY():
         else:
             self.display = display
         DISPLAY.DEVICES[self.sensor] = self.display
-        DISPLAY.VAL = config.temp_sens.fault_data
+        DISPLAY.VAL = DISPLAY.START_VALUE
+        self.show_start_value()
+
+    def show_start_value(self):
+        # Same start value the recovered display init used: fault_data, -254.
         self.display.show('')
-        self.display.show(str(DISPLAY.VAL))
+        self.display.show(str(DISPLAY.START_VALUE))
 
     def display_temp(self, temp):
         self.display.show('')
@@ -75,9 +85,17 @@ class DISPLAY():
 
     @staticmethod
     def reset_display(num):
+        # Leaving 2-sensor mode shows the start value, not a leftover ----.
         display = DISPLAY.DEVICES[num]
         display.show('')
-        display.show(config.temp_sens.fault_data_str)
+        display.show(str(DISPLAY.START_VALUE))
+
+    @staticmethod
+    def show_start_values():
+        # On start, both sensor displays show their start value.
+        for num in (1, 2):
+            if num in DISPLAY.DEVICES:
+                DISPLAY.reset_display(num)
 
 
 class SENSOR:
