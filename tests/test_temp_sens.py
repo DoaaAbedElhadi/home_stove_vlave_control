@@ -143,6 +143,9 @@ class TempSensDisplayStartTest(unittest.TestCase):
         self.assertIn('DISPLAY.show_start_values()', source)
         self.assertIn('self.temp_sensor_2.get_temp()', source)
         self.assertNotIn('DISPLAY.reset_display(2)', source)
+        # Sensor displays still show temperatures. Mode is on the green display.
+        self.assertIn('self.temp_sensor_1.get_temp()', source)
+        self.assertIn('self.tmp_set.set_mode(DISPLAY.ACTIVE_SENSORS)', source)
 
 
 if __name__ == '__main__':

@@ -83,6 +83,22 @@ class Tm1637ShowTest(unittest.TestCase):
         self.assertEqual(shown[0], self.display.encode_char('L'))
         self.assertEqual(shown[1], self.display.encode_char('O'))
 
+    def test_show_set_temp_leaves_third_digit_off_and_mode_on_right(self):
+        self.display.show('75 1')
+        shown = self.display.writes[-1]
+        expected = [int(value) for value in self.display.encode_string('75 1')]
+        self.assertEqual(shown, expected)
+        self.assertEqual(shown[0], self.display.encode_char('7'))
+        self.assertEqual(shown[1], self.display.encode_char('5'))
+        self.assertEqual(shown[2], self.display.encode_char(' '))
+        self.assertEqual(shown[3], self.display.encode_char('1'))
+
+        self.display.writes = []
+        self.display.show('75 2')
+        shown = self.display.writes[-1]
+        self.assertEqual(shown[2], self.display.encode_char(' '))
+        self.assertEqual(shown[3], self.display.encode_char('2'))
+
     def test_show_hi_clears_then_writes_hi(self):
         self.display.show('HI')
         self.assertGreaterEqual(len(self.display.writes), 2)
