@@ -23,8 +23,9 @@ config.tmp_set['min'] = 55
 config.tmp_set['default'] = 75
 # Old warning limits 255 and -254 conflict with set temp 55 to 99.
 # Set temp now uses min and max. Keep the blink count from recovered config.
+# HI and LO blink 3 times. 0.5 seconds is the gap between each blink.
 config.tmp_set['wrn_blk_times'] = 3
-config.tmp_set['wrn_blk_delay'] = config.main.loop_delay / config.tmp_set.wrn_blk_times
+config.tmp_set['wrn_blk_delay'] = 0.5
 # Doaa named the save file set_temp.txt. Old last_tmp.txt is not used.
 config.tmp_set['set_temp_file'] = 'set_temp.txt'
 config.tmp_set['sample_interval'] = 0.2

@@ -8,6 +8,8 @@
 # Set temp stays between 55 and 99.
 # Last set point is saved in set_temp.txt and read on start.
 # Hold a button to keep changing the set temperature.
+# Above 99: blink HI 3 times, with 0.5 seconds between each blink, then show 99.
+# Below 55: blink LO 3 times, with 0.5 seconds between each blink, then show 55.
 
 from config import config
 
@@ -102,6 +104,7 @@ class SetTempControl:
 
     def blink(self, text):
         # Blink means show the text, then blank, this many times.
+        # 0.5 seconds is the gap between each blink.
         count = 0
         while count < self.blink_times:
             self.display.show(text)
