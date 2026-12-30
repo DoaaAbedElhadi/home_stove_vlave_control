@@ -1,6 +1,6 @@
 ---
 name: Stove valve control
-overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves. Restore broken board files before any new code can run. Record the pin and wiring map from the recovered code and from Doaa. Record the Belimo LR230 label notes and the official datasheet facts. Record the confirmed lower limit 55, high limit 99, and set temperature rules. Test kept old code, tmp_set.py restore, full valve travel, and each sensor on its own.
+overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves. Restore broken board files before any new code can run. Record the pin and wiring map from the recovered code and from Doaa. Record the Belimo LR230 label notes and the official datasheet facts. Record the confirmed lower limit 55, high limit 99, and set temperature rules. Record two-sensor mode, MAX6675K sensor boards, display pins, and what SPI is for. Test kept old code, tmp_set.py restore, full valve travel, and each sensor on its own.
 todos:
   - id: restore-boot
     content: boot.py is on the board. The reset already happened on 2026-12-30. New boot.py ran. main.py failed because tmp_set.py is missing. The valve did not start.
@@ -12,8 +12,8 @@ todos:
     content: Check why sensors read 0 after install. They worked again after uninstall. Do not treat a cause as known.
     status: pending
   - id: check-sensor-type
-    content: Check the MAX31865 board label against Doaa's K type sensors. Record this as an open check, not a proven fault.
-    status: pending
+    content: Doaa identified the sensor boards as MAX6675K from her photo. Earlier photo labels that looked like MAX31865 were wrong or misread. Record MAX6675K.
+    status: completed
   - id: check-sensor-cal
     content: Check each sensor and its board on its own. Sensor 2 and the spare K type 200 mm probe can be tested offline. Sensor 1 is installed and cannot be brought to the bench. Do not treat a calibration of sensor 2 or the spare probe as proof for sensor 1. Do not invent a calibration method as fact.
     status: pending
@@ -47,6 +47,7 @@ This is a plan only. No new code is written here. Do not write to the pyboard. D
 - Each sensor and its board should be checked on its own.
 - Calibrating sensor 2 or the spare probe does not prove the same calibration is valid for installed sensor 1.
 - Do not invent a calibration method as fact.
+- In two-sensor mode, the valve follows both sensors. There is a delta between them. The delta is not constant. Do not invent a delta number.
 
 ## What we recovered
 
@@ -114,13 +115,24 @@ This map uses the recovered code, Doaa's notes, and the pyboard v1.1 SPI pin nam
 - Length: 200 mm.
 - It can be used offline.
 
+### SPI
+
+Doaa asked what SPI is used for.
+
+- SPI is for the sensor boards.
+- Sensor 1 uses `SPI(1)`. Sensor 2 uses `SPI(2)`.
+- Displays use TM1637 clock and data. Displays do not use SPI.
+- Whether the live SPI wires sit on the default pins is still an open wire check.
+
 ### Displays
 
 - Code drives two displays only.
 - Display 1: CLK `Y1`, DIO `Y2`. Code uses this for sensor 1.
 - Display 2: CLK `X9`, DIO `X10`. Code uses this for sensor 2.
+- Doaa asked which pins drive the other 2 displays. Code says display 1 is `Y1`/`Y2` and display 2 is `X9`/`X10`.
 - Doaa answered the display colors: blue is inlet, green is set temp, red is outlet.
 - Code does not name colors.
+- Displays use TM1637 clock and data. They do not use SPI.
 - Third display pins are unknown. The recovered files do not name a third CLK or DIO pair. Color answers do not name those pins.
 
 ### Buttons
@@ -187,12 +199,14 @@ The label notes and the official LR230(-S) sheet agree on LR230, AC 230 V, 4 Nm,
 
 Doaa's terminal notes: 1 = N, 2 = L1, 3 = switched control. The official LR230(-S) sheet shows N, L1, and terminals 1, 2, and 3. The LR230A sheet names 1, 2, and 3 as above. These are stated facts. They are not a live wire check.
 
-### Sensor board label, open check
+### Sensor boards
 
-- Sensor boards in photos are labeled `MAX31865`.
-- Code reads `MAX31865`-style data. Recovered `temp_sens.py` has a commented import of `adafruit_max31865`.
-- Doaa says the sensors are K type.
-- Record this as an open check. It is not a proven fault.
+- Sensor boards are `MAX6675K`, from Doaa's photo.
+- They are not `MAX31865`.
+- Earlier photo labels that looked like `MAX31865` were wrong or misread.
+- Record `MAX6675K`.
+- Doaa says the sensors are K type. That matches `MAX6675K` boards.
+- Recovered `temp_sens.py` still has a commented import of `adafruit_max31865`. That comment is in the recovered file. It is not the board name from Doaa's photo.
 
 ## Sensor calibration
 
@@ -222,7 +236,7 @@ Doaa answered these set-temp rules.
 - Doaa did not say LO blinks 3 times. Do not invent that.
 - Doaa did not say, in the same words as HI, that LO returns to the lower limit. Keep that return step open.
 
-The old user setpoint stays. The new rule does not use only the low and high settings.
+The set temperature stays, as in her earlier answer. The new rule does not use only the low and high settings.
 
 ## The new rule
 
@@ -237,7 +251,7 @@ New rule, using measured temperature:
 - At or above the high temp: valve 100%.
 - Between low and high: open in proportion to the measured temperature.
 
-The lower limit is 55. The high limit is 99. The set temperature stays between 55 and 99. The valve proportion still uses the low temp and high temp names.
+The lower limit is 55. The high limit is 99. The set temperature stays between 55 and 99. The set temperature stays. The new rule does not use only the low and high settings. The valve proportion still uses the low temp and high temp names.
 
 Example of the proportion, with names only:
 
@@ -248,7 +262,8 @@ Then turn that part into a timed valve position. The old code used 0 to 105 seco
 Two modes stay:
 
 - Mode 1, one sensor: use sensor 1, the hot outlet.
-- Mode 2, two sensors: still read both. Sensor 2 can heat up when the valve is closed, because inlet water can sit near the stove side.
+- Mode 2, two sensors: the valve follows both sensors. There is a delta between them. The delta is not constant. Do not invent a delta number. Sensor 2 can heat up when the valve is closed, because inlet water can sit near the stove side.
+- If sensor 2 is hot while the valve is closed, the valve should open. Hot means sensor 2 reached the set point at least.
 
 Both valve outputs are joined. There is no reverse system. The new rule must not try to drive the valve both ways as two separate moves.
 
@@ -268,7 +283,7 @@ Do this before any new code can run:
 1. Done. A valid `boot.py` is on the board. The recovered file was all `0xFF`. The reset already happened on 2026-12-30. New `boot.py` ran. `main.py` failed because `tmp_set.py` is missing. The valve did not start. Do not write to the board in this plan step.
 2. Restore `tmp_set.py`, or change `main.py` so it does not import the missing file. The old recovered `main.py` cannot start without it. Button code was in that missing file. After restore, `tmp_set.py` must be tested. Doaa will press the buttons and check the values, and will say if there is an issue.
 3. Check the sensor 0 reading. After install, sensors read 0. After uninstall, they worked again. That is a risk to check. The cause is not known from the files.
-4. Check the sensor board label `MAX31865` against Doaa's K type sensors. Keep this as an open check.
+4. Done. Doaa identified the sensor boards as `MAX6675K` from her photo. Earlier photo labels that looked like `MAX31865` were wrong or misread. Record `MAX6675K`.
 5. Check each sensor and its board on its own. Sensor 2 and the spare K type 200 mm probe can be tested offline. Sensor 1 is installed and cannot be brought to the bench. A calibration of sensor 2 or the spare probe does not prove the same calibration for sensor 1. Do not invent a calibration method as fact.
 6. Test full valve travel for open and close. Do not treat 105 seconds as proven. Do not treat a datasheet time or a label time as a measured time.
 
@@ -294,22 +309,24 @@ Do not write a cause as fact until those checks are done.
 - Old travel time: old code uses one 105 second time for open and close. Doaa said that is OK for the old code. Measured open and close times are still open.
 - Low setting: Doaa said the low setting is the lower limit. The lower limit stays 55.
 - High limit: Doaa confirmed the high limit stays 99.
-- Set temperature: it stays between 55 and 99. The plus and minus buttons set it.
+- Set temperature: it stays between 55 and 99. The plus and minus buttons set it. The set temperature stays, as in her earlier answer. The new rule does not use only the low and high settings.
 - Last set point: save it in a file and read it on start.
 - Empty set-point file: initial set temp is 75, and blink 3 times.
 - Above the high limit: blink HI 3 times and return to the high limit.
 - Below the lower limit: show LO. Doaa did not say LO blinks 3 times. Do not invent that.
 - User setpoint: the old user setpoint stays. The new rule does not use only the low and high settings.
+- Two-sensor mode: the valve follows both sensors. There is a delta between them. The delta is not constant. Do not invent a delta number.
+- Sensor 2 hot while the valve is closed: the valve should open. Hot means sensor 2 reached the set point at least.
+- Sensor boards: `MAX6675K`, from Doaa's photo. Not `MAX31865`. Earlier photo labels that looked like `MAX31865` were wrong or misread.
+- Display pins Doaa asked about: code says display 1 is `Y1`/`Y2` and display 2 is `X9`/`X10`. Third display pins are still unknown.
+- SPI: SPI is for the sensor boards. Displays use TM1637 clock and data, not SPI. The SPI wire check is still open.
 
 ### Still open
 
-- In two-sensor mode, which temperature sets the valve: sensor 1 only, or both sensors?
-- If sensor 2 is hot while the valve is closed, should the valve stay closed, or open a little?
+- If trying to go below the lower limit, does the set temp return to the lower limit after LO? Doaa said LO. She did not confirm that return step in the same words as HI. LO return to 55 stays open.
+- What file name holds the last set point? Old `config.py` used `last_tmp.txt`. Doaa said save the last set point in a file. She did not name the file in this answer.
 - What is the measured full travel time for open, and for close?
-- What pins drive the third display?
-- If trying to go below the lower limit, does the set temp return to the lower limit after LO? Doaa said LO. She did not confirm that return step in the same words as HI.
-- Are the sensor boards `MAX31865` RTD boards, or K type boards with that label? This stays an open check.
-- Are SPI wires on the default pins `X6`/`X7`/`X8` and `Y6`/`Y7`/`Y8`?
 - Do the sensors need calibration? Doaa thinks they may. This stays an open check. Do not invent a calibration method as fact.
 - After `tmp_set.py` restore, do the buttons and values work? Doaa will press the buttons and check the values, and will say if there is an issue.
-- What file name holds the last set point? Old `config.py` used `last_tmp.txt`. Doaa said save the last set point in a file. She did not name the file in this answer.
+- What pins drive the third display?
+- Are SPI wires on the default pins `X6`/`X7`/`X8` and `Y6`/`Y7`/`Y8`?
