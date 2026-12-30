@@ -1,6 +1,6 @@
 ---
 name: Stove valve control
-overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves. Restore broken board files before any new code can run. Record the pin and wiring map from the recovered code and from Doaa. Record the Belimo LR230 label notes and the official datasheet facts. Record the confirmed lower limit 55, high limit 99, and set temperature rules. Record LO blink 3 times and return to 55. Record the save file set_temp.txt. Record two-sensor mode, MAX6675K sensor boards, display pins, and what SPI is for. Record display 3 clock Y3 and data Y4. Record sensor 1 pins chip select X5, SO X7, SCK X6. Record sensor 2 pins chip select Y5, SO Y7, SCK Y6. Test kept old code, tmp_set.py restore, full valve travel, and each sensor on its own.
+overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves. Restore broken board files before any new code can run. Record the pin and wiring map from the recovered code and from Doaa. Record the Belimo LR230 label notes and the official datasheet facts. Record the confirmed lower limit 55, high limit 99, and set temperature rules. Record LO blink 3 times and return to 55. Record the save file set_temp.txt. Record two-sensor mode, MAX6675K sensor boards, display pins, and what SPI is for. Record display 3 clock Y3 and data Y4. Record sensor 1 pins chip select X5, SO X7, SCK X6. Record sensor 2 pins chip select Y5, SO Y7, SCK Y6. Record that X8 and Y8 are not used. Record the two-sensor order Doaa agreed: sensor 1 is the main heat reading when the valve is open and water is moving; if sensor 2 reaches the set temperature while the valve is closed, open the valve; a high sensor 1 jump while the valve is closed is not proof the water is that hot. Test kept old code, tmp_set.py restore, full valve travel, and each sensor on its own.
 todos:
   - id: restore-boot
     content: boot.py is on the board. The reset already happened on 2026-12-30. New boot.py ran. main.py failed because tmp_set.py is missing. The valve did not start.
@@ -48,6 +48,8 @@ This is a plan only. No new code is written here. Do not write to the pyboard. D
 - Calibrating sensor 2 or the spare probe does not prove the same calibration is valid for installed sensor 1.
 - Do not invent a calibration method as fact.
 - In two-sensor mode, the valve follows both sensors. There is a delta between them. The delta is not constant. Do not invent a delta number.
+- Doaa agreed to this two-sensor order. When the valve is open and water is moving, use sensor 1 as the main heat reading. When the valve is closed, if sensor 2 reaches the set temperature, open the valve. If sensor 1 jumps high while the valve is closed, do not treat that alone as proof the water is that hot.
+- X8 and Y8 are not used. Sensor reads use chip select, clock, and data in only.
 
 ## What we recovered
 
@@ -95,7 +97,7 @@ This map uses the recovered code, Doaa's notes, Doaa's pin answers, and the pybo
 - SO: `X7`. SCK: `X6`. Doaa answered these.
 - Code bus: `SPI(1)`.
 - Default pyboard v1.1 SPI(1) pins: `X6` clock, `X7` data in, `X8` data out. The recovered code does not name `X6`, `X7`, or `X8`. Those names come from the board pinout for `SPI(1)`.
-- Doaa named SCK `X6` and SO `X7`. Those match the default clock and data-in pins. Doaa did not name `X8`.
+- Doaa named SCK `X6` and SO `X7`. Those match the default clock and data-in pins. `X8` is not used. Sensor reads use chip select, clock, and data in only.
 - Display: CLK `Y1`, DIO `Y2`.
 - Offline test: a short K type probe can replace sensor 1.
 - Sensor 1 is installed. It cannot be brought to the bench.
@@ -110,7 +112,7 @@ This map uses the recovered code, Doaa's notes, Doaa's pin answers, and the pybo
 - SO: `Y7`. SCK: `Y6`. Doaa answered these.
 - Code bus: `SPI(2)`.
 - Default pyboard v1.1 SPI(2) pins: `Y6` clock, `Y7` data in, `Y8` data out. A comment in recovered `temp_sens.py` names `Y6` and `Y7`. The live code does not set those pins by name. It opens `SPI(2)`.
-- Doaa named SCK `Y6` and SO `Y7`. Those match the default clock and data-in pins, and the comment in recovered `temp_sens.py`. Doaa did not name `Y8`.
+- Doaa named SCK `Y6` and SO `Y7`. Those match the default clock and data-in pins, and the comment in recovered `temp_sens.py`. `Y8` is not used. Sensor reads use chip select, clock, and data in only.
 - Display: CLK `X9`, DIO `X10`.
 
 ### Spare probe
@@ -129,7 +131,8 @@ Doaa asked what SPI is used for.
 - SPI wire check: answered by Doaa.
 - Sensor 1: chip select `X5`, SO `X7`, SCK `X6`.
 - Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`.
-- SO and SCK sit on the default SPI data-in and clock pins. Doaa did not name `X8` or `Y8`.
+- SO and SCK sit on the default SPI data-in and clock pins.
+- `X8` and `Y8` are not used. Sensor reads use chip select, clock, and data in only.
 
 ### Displays
 
@@ -273,7 +276,10 @@ Two modes stay:
 
 - Mode 1, one sensor: use sensor 1, the hot outlet.
 - Mode 2, two sensors: the valve follows both sensors. There is a delta between them. The delta is not constant. Do not invent a delta number. Sensor 2 can heat up when the valve is closed, because inlet water can sit near the stove side.
-- If sensor 2 is hot while the valve is closed, the valve should open. Hot means sensor 2 reached the set point at least.
+- Doaa agreed to this two-sensor order:
+  - When the valve is open and water is moving, use sensor 1 as the main heat reading.
+  - When the valve is closed, if sensor 2 reaches the set temperature, open the valve.
+  - If sensor 1 jumps high while the valve is closed, do not treat that alone as proof the water is that hot.
 
 Both valve outputs are joined. There is no reverse system. The new rule must not try to drive the valve both ways as two separate moves.
 
@@ -327,12 +333,14 @@ Do not write a cause as fact until those checks are done.
 - Below the lower limit: if the set temperature tries to go below 55, blink LO 3 times and return to 55. Doaa confirmed this is exactly like the high temp rule.
 - User setpoint: the old user setpoint stays. The new rule does not use only the low and high settings.
 - Two-sensor mode: the valve follows both sensors. There is a delta between them. The delta is not constant. Do not invent a delta number.
-- Sensor 2 hot while the valve is closed: the valve should open. Hot means sensor 2 reached the set point at least.
+- Two-sensor order: Doaa agreed. When the valve is open and water is moving, use sensor 1 as the main heat reading. When the valve is closed, if sensor 2 reaches the set temperature, open the valve. If sensor 1 jumps high while the valve is closed, do not treat that alone as proof the water is that hot.
+- Sensor 2 hot while the valve is closed: the valve should open. Hot means sensor 2 reached the set temperature.
 - Sensor boards: `MAX6675K`, from Doaa's photo. Not `MAX31865`. Earlier photo labels that looked like `MAX31865` were wrong or misread.
 - Display pins Doaa asked about: code says display 1 is `Y1`/`Y2` and display 2 is `X9`/`X10`.
 - Third display pins: Doaa answered. Clock `Y3`. Data `Y4`. Code does not name display 3.
 - SPI: SPI is for the sensor boards. Displays use TM1637 clock and data, not SPI.
-- SPI wire check: Doaa answered. Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`. SO and SCK match the default SPI data-in and clock pins. Doaa did not name `X8` or `Y8`.
+- SPI wire check: Doaa answered. Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`. SO and SCK match the default SPI data-in and clock pins.
+- Unused SPI data-out pins: `X8` and `Y8` are not used. Sensor reads use chip select, clock, and data in only.
 
 ### Still open
 

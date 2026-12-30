@@ -23,6 +23,7 @@ This folder is the working code for the stove valve controller.
 
 - Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Bus `SPI(1)`.
 - Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`. Bus `SPI(2)`.
+- `X8` and `Y8` are not used. Sensor reads use chip select, clock, and data in only.
 - Display 1: CLK `Y1`, DIO `Y2`.
 - Display 2: CLK `X9`, DIO `X10`.
 

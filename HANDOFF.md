@@ -12,6 +12,8 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 - Did not reuse the old FACTOR/FIX correction. Those numbers belong to the old decode. A later thermometer check can say if a correction is needed.
 - Display pins stay the same: display 1 CLK `Y1` DIO `Y2`, display 2 CLK `X9` DIO `X10`.
 - Sensor pins stay the same: sensor 1 chip select `X5`, SO `X7`, SCK `X6`; sensor 2 chip select `Y5`, SO `Y7`, SCK `Y6`.
+- `X8` and `Y8` are not used. Sensor reads use chip select, clock, and data in only.
+- Recorded Doaa's two-sensor order in the plan. When the valve is open and water is moving, use sensor 1 as the main heat reading. When the valve is closed, if sensor 2 reaches the set temperature, open the valve. If sensor 1 jumps high while the valve is closed, do not treat that alone as proof the water is that hot. The new valve rule is still a later step.
 - Added unit tests for the live read path, including 25.00 C (`0x0320`) and an open fault.
 - Unit tests still run without the pyboard: `python3 scripts/run_unit_tests.py`.
 - The regression map is in `regression/record.md`.
@@ -103,7 +105,8 @@ Still in `recovered-pyboard/`:
 - Mode: `X1` input. Active sensors = mode + 1.
 - Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Old comment: upper sensor. Code bus: `SPI(1)`.
 - Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`. Old comment: lower sensor. Code bus: `SPI(2)`.
-- SPI is for the sensor boards. Doaa answered the SPI pins. SO and SCK match the default SPI data-in and clock pins. Doaa did not name `X8` or `Y8`.
+- SPI is for the sensor boards. Doaa answered the SPI pins. SO and SCK match the default SPI data-in and clock pins.
+- `X8` and `Y8` are not used. Sensor reads use chip select, clock, and data in only.
 - Sensor boards: `MAX6675K`, from Doaa's photo.
 - Display 1: CLK `Y1`, DIO `Y2`.
 - Display 2: CLK `X9`, DIO `X10`.
@@ -143,7 +146,7 @@ When a later session is allowed to copy files to the board:
 10. Power off and on. The last set temp should come back from `set_temp.txt`.
 11. Use room temperature, or cold or hot water that Doaa brings.
 12. Check the water temperature with another thermometer.
-13. Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`.
+13. Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`. `X8` and `Y8` are not used.
 14. Display 1: CLK `Y1`, DIO `Y2`. Display 2: CLK `X9`, DIO `X10`.
 15. A datasheet word for 25.00 C should show about 25, not the old corrected 23.
 16. Do not treat this as a working release until Doaa checks the buttons and a live sensor read on the board.
