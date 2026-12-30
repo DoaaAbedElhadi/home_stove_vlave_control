@@ -1,6 +1,6 @@
 ---
 name: Stove valve control
-overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves. Restore broken board files before any new code can run. Record the pin and wiring map from the recovered code and from Doaa. Record the Belimo LR230 label notes and the official datasheet facts. Record the confirmed lower limit 55, high limit 99, and set temperature rules. Record two-sensor mode, MAX6675K sensor boards, display pins, and what SPI is for. Test kept old code, tmp_set.py restore, full valve travel, and each sensor on its own.
+overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves. Restore broken board files before any new code can run. Record the pin and wiring map from the recovered code and from Doaa. Record the Belimo LR230 label notes and the official datasheet facts. Record the confirmed lower limit 55, high limit 99, and set temperature rules. Record LO blink 3 times and return to 55. Record the save file set_temp.txt. Record two-sensor mode, MAX6675K sensor boards, display pins, and what SPI is for. Test kept old code, tmp_set.py restore, full valve travel, and each sensor on its own.
 todos:
   - id: restore-boot
     content: boot.py is on the board. The reset already happened on 2026-12-30. New boot.py ran. main.py failed because tmp_set.py is missing. The valve did not start.
@@ -21,7 +21,7 @@ todos:
     content: Test full valve travel for open and close. 105 seconds is the old code value, not a measured time. Do not treat 105 as proven. Datasheet times are stated times, not measured times.
     status: pending
   - id: set-temps
-    content: Doaa confirmed the lower limit stays 55 and the high limit stays 99. Set temperature stays between 55 and 99, set by the buttons.
+    content: Doaa confirmed the lower limit stays 55 and the high limit stays 99. Set temperature stays between 55 and 99, set by the buttons. If the set temperature tries to go below 55, blink LO 3 times and return to 55. Last set temperature is saved in set_temp.txt and read on start.
     status: completed
   - id: write-rule
     content: After the files and settings are ready, write the new timed valve rule. Do not write to the board in this plan step.
@@ -228,13 +228,12 @@ Doaa answered these set-temp rules.
 - The high limit stays 99. Doaa confirmed that number.
 - The set temperature is between the lower limit and the high limit. That means between 55 and 99.
 - The plus and minus buttons set the set temperature.
-- Save the last set point in a file. Read that file on start.
-- Old `config.py` named that file `last_tmp.txt`. Recovered `last_tmp.txt` is empty. Doaa did not name a new file in this answer.
+- Save the last set temperature in `set_temp.txt`. Read that file on start.
+- Doaa named the save file `set_temp.txt`.
+- Old `config.py` named that file `last_tmp.txt`. Recovered `last_tmp.txt` is empty. `last_tmp.txt` is not the new file name.
 - If the file is empty, the initial set temp is 75, and blink 3 times.
 - If trying to go above the high limit, blink HI 3 times and return to the high limit. The high limit is 99.
-- If trying to go below the lower limit, show LO. The lower limit is 55.
-- Doaa did not say LO blinks 3 times. Do not invent that.
-- Doaa did not say, in the same words as HI, that LO returns to the lower limit. Keep that return step open.
+- If the set temperature tries to go below the lower limit, blink LO 3 times and return to the lower limit. The lower limit is 55. Doaa confirmed this LO rule is exactly like the high temp rule.
 
 The set temperature stays, as in her earlier answer. The new rule does not use only the low and high settings.
 
@@ -311,9 +310,10 @@ Do not write a cause as fact until those checks are done.
 - High limit: Doaa confirmed the high limit stays 99.
 - Set temperature: it stays between 55 and 99. The plus and minus buttons set it. The set temperature stays, as in her earlier answer. The new rule does not use only the low and high settings.
 - Last set point: save it in a file and read it on start.
+- Save file name: Doaa named `set_temp.txt`. The last set temperature is saved in `set_temp.txt` and read on start. Old `last_tmp.txt` is not the new file name.
 - Empty set-point file: initial set temp is 75, and blink 3 times.
 - Above the high limit: blink HI 3 times and return to the high limit.
-- Below the lower limit: show LO. Doaa did not say LO blinks 3 times. Do not invent that.
+- Below the lower limit: if the set temperature tries to go below 55, blink LO 3 times and return to 55. Doaa confirmed this is exactly like the high temp rule.
 - User setpoint: the old user setpoint stays. The new rule does not use only the low and high settings.
 - Two-sensor mode: the valve follows both sensors. There is a delta between them. The delta is not constant. Do not invent a delta number.
 - Sensor 2 hot while the valve is closed: the valve should open. Hot means sensor 2 reached the set point at least.
@@ -323,8 +323,6 @@ Do not write a cause as fact until those checks are done.
 
 ### Still open
 
-- If trying to go below the lower limit, does the set temp return to the lower limit after LO? Doaa said LO. She did not confirm that return step in the same words as HI. LO return to 55 stays open.
-- What file name holds the last set point? Old `config.py` used `last_tmp.txt`. Doaa said save the last set point in a file. She did not name the file in this answer.
 - What is the measured full travel time for open, and for close?
 - Do the sensors need calibration? Doaa thinks they may. This stays an open check. Do not invent a calibration method as fact.
 - After `tmp_set.py` restore, do the buttons and values work? Doaa will press the buttons and check the values, and will say if there is an issue.
