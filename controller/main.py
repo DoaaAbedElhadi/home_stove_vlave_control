@@ -1,6 +1,8 @@
 # Working controller main loop.
 # Recovered copy stays in recovered-pyboard/main.py.
 # Valve travel uses open_travel_time and close_travel_time.
+# Target 0 or full travel keeps the close or open drive on across loops.
+# Middle positions still use timed steps. Temperature reads stay in this loop.
 # The timed valve rule is in valve_rule.py.
 # On start, both sensor displays show their start value.
 # Mode 1 still shows sensor 2. Leaving mode 2 does not leave ----.

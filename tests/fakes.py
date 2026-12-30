@@ -41,12 +41,15 @@ class FakePin:
 class FakeRelay:
     def __init__(self):
         self.actions = []
+        self.active = False
 
     def activate(self):
         self.actions.append('on')
+        self.active = True
 
     def deactivate(self):
         self.actions.append('off')
+        self.active = False
 
 
 class FakeSleep:

@@ -13,7 +13,7 @@ This folder is the working code for the stove valve controller.
 - `temp_sens.py`: live sensor reads use `max6675.py`. Display pins stay the same. No old FACTOR/FIX correction.
 - `config.py`: recovered values, plus `open_travel_time` and `close_travel_time`.
 - `main.py`: shows both sensor displays on start. Uses `valve_rule.py`.
-- `faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`. Target stays between 0 and full travel.
+- `faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`. Target stays between 0 and full travel. Target 0 keeps closing with no time limit. Target full travel keeps opening with no time limit. Those end drives do not block the main loop. Middle positions still use timed steps.
 - `relay.py`: copy of the recovered module.
 - `tm1637.py`: working display driver. `show()` writes all 4 digits. It does not blank first, so the displays stay steady.
 
