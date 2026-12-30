@@ -6,15 +6,18 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
-- Added `controller/max6675.py`. It decodes a MAX6675 word the way the datasheet says: D14–D3, times 0.25. Open thermocouple is bit D2, and that is a fault.
-- Did not change `recovered-pyboard/temp_sens.py`.
+- `controller/temp_sens.py` now uses `controller/max6675.py` for live sensor reads.
+- Decode follows the MAX6675 sheet: D14–D3, times 0.25. Open thermocouple is bit D2, and that is a fault (`-254`).
+- Did not change `recovered-pyboard/`. Recovered `temp_sens.py` still has the old decode.
 - Did not reuse the old FACTOR/FIX correction. Those numbers belong to the old decode. A later thermometer check can say if a correction is needed.
-- Added unit tests with known datasheet words, including 25.00 C (`0x0320`) and an open fault.
-- Kept `controller/tmp_set.py` and the other working controller files from the last merge.
+- Display pins stay the same: display 1 CLK `Y1` DIO `Y2`, display 2 CLK `X9` DIO `X10`.
+- Sensor pins stay the same: sensor 1 chip select `X5`, SO `X7`, SCK `X6`; sensor 2 chip select `Y5`, SO `Y7`, SCK `Y6`.
+- `X8` and `Y8` are not used. Sensor reads use chip select, clock, and data in only.
+- Recorded Doaa's two-sensor order in the plan. When the valve is open and water is moving, use sensor 1 as the main heat reading. When the valve is closed, if sensor 2 reaches the set temperature, open the valve. If sensor 1 jumps high while the valve is closed, do not treat that alone as proof the water is that hot. The new valve rule is still a later step.
+- Added unit tests for the live read path, including 25.00 C (`0x0320`) and an open fault.
 - Unit tests still run without the pyboard: `python3 scripts/run_unit_tests.py`.
 - The regression map is in `regression/record.md`.
 - Did not write to the physical pyboard. Did not run the valve.
-- The new module is not wired into `controller/temp_sens.py` yet. `controller/temp_sens.py` is still a copy of the recovered decode.
 
 ## MAX6675 decode
 
@@ -34,10 +37,11 @@ Use `controller/` for later board copies. Do not copy files from `recovered-pybo
 
 - `controller/tmp_set.py`: set temperature, buttons, display 3, save file
 - `controller/max6675.py`: MAX6675 datasheet decode
+- `controller/temp_sens.py`: live reads use `max6675.py`. Display pins stay the same
 - `controller/config.py`: recovered values, plus the two travel times
 - `controller/main.py`: recovered loop, using `open_travel_time`
 - `controller/faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`
-- `controller/relay.py`, `controller/temp_sens.py`, `controller/tm1637.py`: copies of recovered modules
+- `controller/relay.py`, `controller/tm1637.py`: copies of recovered modules
 
 ## Set temperature rules
 
@@ -101,7 +105,8 @@ Still in `recovered-pyboard/`:
 - Mode: `X1` input. Active sensors = mode + 1.
 - Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Old comment: upper sensor. Code bus: `SPI(1)`.
 - Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`. Old comment: lower sensor. Code bus: `SPI(2)`.
-- SPI is for the sensor boards. Doaa answered the SPI pins. SO and SCK match the default SPI data-in and clock pins. Doaa did not name `X8` or `Y8`.
+- SPI is for the sensor boards. Doaa answered the SPI pins. SO and SCK match the default SPI data-in and clock pins.
+- `X8` and `Y8` are not used. Sensor reads use chip select, clock, and data in only.
 - Sensor boards: `MAX6675K`, from Doaa's photo.
 - Display 1: CLK `Y1`, DIO `Y2`.
 - Display 2: CLK `X9`, DIO `X10`.
@@ -122,7 +127,7 @@ Computer tests, no pyboard:
 python3 scripts/run_unit_tests.py
 ```
 
-That checks the datasheet words, including 25.00 C and an open fault. It also runs the set-temperature tests. It does not use the pyboard.
+That checks the datasheet words, including 25.00 C and an open fault. It also checks that live `controller/temp_sens.py` reads use that decode, and that display pins stay `Y1`/`Y2` and `X9`/`X10`. It does not use the pyboard.
 
 The regression map is in `regression/record.md`.
 Sensor decode notes stay in `docs/sensor-check.md`. That live sensor check was not run in this step.
@@ -141,5 +146,7 @@ When a later session is allowed to copy files to the board:
 10. Power off and on. The last set temp should come back from `set_temp.txt`.
 11. Use room temperature, or cold or hot water that Doaa brings.
 12. Check the water temperature with another thermometer.
-13. Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`.
-14. Do not treat this as a working release until Doaa checks the buttons on the board.
+13. Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`. `X8` and `Y8` are not used.
+14. Display 1: CLK `Y1`, DIO `Y2`. Display 2: CLK `X9`, DIO `X10`.
+15. A datasheet word for 25.00 C should show about 25, not the old corrected 23.
+16. Do not treat this as a working release until Doaa checks the buttons and a live sensor read on the board.
