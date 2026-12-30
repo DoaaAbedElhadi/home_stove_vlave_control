@@ -1,11 +1,13 @@
 # Set temperature control for the stove valve.
 # There is no old tmp_set.py to restore. This is new code.
 #
-# Plus button: Y11 and 5V. A press reads high.
-# Minus button: Y12 and 5V. A press reads high.
+# Live button test found plus and minus swapped on the first pin names.
+# Plus button: Y12 and 5V. A press reads high.
+# Minus button: Y11 and 5V. A press reads high.
 # Display 3: clock Y3, data Y4. This display shows the set temperature.
 # Set temp stays between 55 and 99.
 # Last set point is saved in set_temp.txt and read on start.
+# Hold a button to keep changing the set temperature.
 
 from config import config
 
@@ -15,9 +17,28 @@ except ImportError:
     sleep = None
 
 try:
+    from time import ticks_ms
+except ImportError:
+    ticks_ms = None
+
+try:
+    from time import monotonic
+except ImportError:
+    monotonic = None
+
+try:
     import _thread
 except ImportError:
     _thread = None
+
+
+def default_now():
+    # Pyboard uses ticks_ms. Computer tests can use monotonic.
+    if ticks_ms is not None:
+        return ticks_ms() / 1000.0
+    if monotonic is None:
+        return 0
+    return monotonic()
 
 
 class SetTempControl:
@@ -33,6 +54,9 @@ class SetTempControl:
         default_temp=None,
         blink_times=None,
         blink_delay=None,
+        hold_delay=None,
+        hold_repeat=None,
+        now_fn=None,
     ):
         self.path = path
         self.display = display
@@ -42,9 +66,17 @@ class SetTempControl:
         self.default_temp = config.tmp_set.default if default_temp is None else default_temp
         self.blink_times = config.tmp_set.wrn_blk_times if blink_times is None else blink_times
         self.blink_delay = config.tmp_set.wrn_blk_delay if blink_delay is None else blink_delay
+        self.hold_delay = config.tmp_set.hold_delay if hold_delay is None else hold_delay
+        self.hold_repeat = config.tmp_set.hold_repeat if hold_repeat is None else hold_repeat
+        self.now_fn = default_now if now_fn is None else now_fn
         self.set_temp = self.default_temp
         self._plus_was_down = False
         self._minus_was_down = False
+        self._plus_held_since = None
+        self._minus_held_since = None
+        self._plus_last_step = None
+        self._minus_last_step = None
+        self._dirty = False
         self.load()
 
     def read_saved_text(self):
@@ -63,6 +95,7 @@ class SetTempControl:
             handle.write('{}\n'.format(self.set_temp))
         finally:
             handle.close()
+        self._dirty = False
 
     def show_temp(self):
         self.display.show('{: >2d}'.format(self.set_temp))
@@ -112,45 +145,92 @@ class SetTempControl:
         self.set_temp = value
         self.show_temp()
 
-    def change(self, delta):
+    def change(self, delta, blink_limit=True, save=True):
         new_temp = self.set_temp + delta
         if new_temp > self.max_temp:
-            self.blink('HI')
+            if blink_limit:
+                self.blink('HI')
             self.set_temp = self.max_temp
-            self.save()
+            if save:
+                self.save()
+            else:
+                self._dirty = True
             self.show_temp()
             return self.set_temp
         if new_temp < self.min_temp:
-            self.blink('LO')
+            if blink_limit:
+                self.blink('LO')
             self.set_temp = self.min_temp
-            self.save()
+            if save:
+                self.save()
+            else:
+                self._dirty = True
             self.show_temp()
             return self.set_temp
         self.set_temp = new_temp
-        self.save()
+        if save:
+            self.save()
+        else:
+            self._dirty = True
         self.show_temp()
         return self.set_temp
 
-    def poll(self, plus_down, minus_down):
-        # One step for each new press. Holding the button does not keep stepping.
+    def _repeat_due(self, now, held_since, last_step):
+        if held_since is None or last_step is None:
+            return False
+        # Small slack so 0.2 second steps still count after float rounding.
+        slack = 0.000001
+        if (now - held_since) + slack < self.hold_delay:
+            return False
+        return (now - last_step) + slack >= self.hold_repeat
+
+    def poll(self, plus_down, minus_down, now=None):
+        # First press steps once. Holding the button keeps stepping after hold_delay.
+        if now is None:
+            now = self.now_fn()
         plus_edge = plus_down and not self._plus_was_down
         minus_edge = minus_down and not self._minus_was_down
+        plus_release = (not plus_down) and self._plus_was_down
+        minus_release = (not minus_down) and self._minus_was_down
         self._plus_was_down = plus_down
         self._minus_was_down = minus_down
+
         if plus_edge and minus_edge:
             return self.set_temp
+
         if plus_edge:
-            return self.change(1)
+            self._plus_held_since = now
+            self._plus_last_step = now
+            self.change(1, blink_limit=True, save=False)
+        elif plus_down and self._repeat_due(now, self._plus_held_since, self._plus_last_step):
+            self._plus_last_step = now
+            # Hold at the limit should not blink HI or LO on every repeat.
+            self.change(1, blink_limit=False, save=False)
+        elif not plus_down:
+            self._plus_held_since = None
+            self._plus_last_step = None
+
         if minus_edge:
-            return self.change(-1)
+            self._minus_held_since = now
+            self._minus_last_step = now
+            self.change(-1, blink_limit=True, save=False)
+        elif minus_down and self._repeat_due(now, self._minus_held_since, self._minus_last_step):
+            self._minus_last_step = now
+            self.change(-1, blink_limit=False, save=False)
+        elif not minus_down:
+            self._minus_held_since = None
+            self._minus_last_step = None
+
+        if (plus_release or minus_release) and self._dirty:
+            self.save()
         return self.set_temp
 
 
 class TMPSET:
     """Board wrapper. main.py imports this name."""
 
-    PLUS_PIN = 'Y11'
-    MINUS_PIN = 'Y12'
+    PLUS_PIN = 'Y12'
+    MINUS_PIN = 'Y11'
     DISPLAY_CLK = 'Y3'
     DISPLAY_DIO = 'Y4'
 
@@ -162,12 +242,14 @@ class TMPSET:
         path=None,
         sleep_fn=None,
         start_thread=None,
+        now_fn=None,
     ):
         self.plus = plus
         self.minus = minus
         self.display = display
         self.path = config.tmp_set.set_temp_file if path is None else path
         self.sleep_fn = sleep if sleep_fn is None else sleep_fn
+        self.now_fn = default_now if now_fn is None else now_fn
         if start_thread is None:
             start_thread = plus is None and minus is None and display is None
 
@@ -178,6 +260,7 @@ class TMPSET:
             path=self.path,
             display=self.display,
             sleep_fn=self.sleep_fn,
+            now_fn=self.now_fn,
         )
 
         if start_thread and _thread is not None:
@@ -202,6 +285,7 @@ class TMPSET:
         return self.control.poll(
             self._button_down(self.plus),
             self._button_down(self.minus),
+            now=self.now_fn(),
         )
 
     def _poll_loop(self):
