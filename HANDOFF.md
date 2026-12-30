@@ -6,19 +6,20 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
-Doaa tested the board. These issues were found, and the working code in `controller/` was updated. The new files were not copied to the board.
+Doaa said: when closing to 0% or opening to 100%, there is no time limit or time step. The drive stays on until the temperature changes and the position needs to change, so the ends are sure.
 
-- All 3 displays kept blinking for a very short time. Working `controller/tm1637.py` `show()` now writes all 4 digits in one pass. It does not blank first. `show('')` still writes 4 blanks, so a real HI or LO blink can clear. Sensor displays no longer blank before each temperature refresh. The green set-temp display redraws only when the value or the mode changes.
-- Display 1 blinked HI and LO at the limits, but HI/LO and the set temperature were swapped in order. The set temperature now shows normally. HI or LO blinks only when a limit is hit: 3 times, 0.5 seconds apart, then the display returns to the set temperature.
-- The mode switch is a 3-state toggle: 1, middle, 2. The middle position kept switching between mode 1 and mode 2. Working code now keeps the latest stable mode. If there is no latest mode yet, it uses mode 1. Pin `X1` stays the mode pin. Pin value 0 is treated as mode 1. Pin value 1 is treated as mode 2. A mixed or changing reading is treated as middle.
-- Sensor readings from this board test, recorded only. No calibration fix was added.
-  - Other thermometers: 21.6, 22.6, 23
-  - Sensor 1 shows 26
-  - Sensor 2 shows 25
+Working code in `controller/` was updated. The new files were not copied to the board.
+
+- Target 0: `controller/faucet.py` keeps closing with no time limit until a new target is needed. Both close relays stay on.
+- Target full travel, 100%: it keeps opening with no time limit until a new target is needed. Open relays stay on.
+- Those end drives do not sleep. The main loop can still read temperature. The close or open relays stay active across loops until the target changes.
+- Middle positions still use timed steps from `open_travel_time` and `close_travel_time`.
+- After an end drive, a middle target stops that drive, then uses a timed step from that end.
+- Start still closes for `close_travel_time`.
 - `recovered-pyboard/` was not changed.
-- Unit tests: `python3 scripts/run_unit_tests.py`. 86 tests, all passed. Map is in `regression/record.md`.
+- Unit tests: `python3 scripts/run_unit_tests.py`. 97 tests, all passed. Map is in `regression/record.md`.
 
-Earlier board issues still stand. Those earlier fixes are also not on the board yet: plus and minus swap, hold-to-repeat, both sensor start values, the timed valve clamp, and the green mode digit.
+Earlier board issues still stand. Those earlier fixes are also not on the board yet: plus and minus swap, hold-to-repeat, both sensor start values, the timed valve clamp, the green mode digit, steady displays, HI/LO order, and the 3-state mode hold.
 
 ## Display colors and pins
 
@@ -71,6 +72,10 @@ Displays should stay steady. They should not flash on each refresh.
 - Between 55 and 99: `open_part = (measured_temp - 55) / (99 - 55)`, then times `open_travel_time`
 - Clamp the target between 0 and full travel
 - Open uses `open_travel_time`. Close uses `close_travel_time`. Both are 105 from Doaa's measurement
+- Target 0: keep closing with no time limit until a new target is needed
+- Target 100%: keep opening with no time limit until a new target is needed
+- Middle positions: timed steps from the two travel times
+- End drives do not block temperature reads
 - Mode 1 uses sensor 1
 - Mode 2 uses the agreed two-sensor order
 
@@ -94,8 +99,8 @@ Use `controller/` for later board copies. Do not copy files from `recovered-pybo
 - `controller/max6675.py`: MAX6675 datasheet decode
 - `controller/temp_sens.py`: live reads use `max6675.py`. Display pins stay the same. Sensor displays do not blank on each refresh
 - `controller/config.py`: recovered values, plus the two travel times, swapped button pins, and 0.5 second blink gap
-- `controller/main.py`: shows both sensor displays, uses `valve_rule.py`, writes the mode on the green display, holds the 3-state mode
-- `controller/faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`, clamp 0 to full travel
+- `controller/main.py`: shows both sensor displays, uses `valve_rule.py`, writes the mode on the green display, holds the 3-state mode. Each loop still reads temperature, then calls `positioning`
+- `controller/faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`, clamp 0 to full travel. Target 0 keeps closing. Target full travel keeps opening. Those end drives stay on across loops. Middle positions still use timed steps
 - `controller/relay.py`: copy of the recovered module
 - `controller/tm1637.py`: working display driver. `show()` writes all 4 digits. It does not blank first
 
@@ -169,7 +174,7 @@ Computer tests, no pyboard:
 python3 scripts/run_unit_tests.py
 ```
 
-That checks steady display writes, HI and LO order, the 3-state mode hold, HI and LO blink 3 times with 0.5 seconds between blinks, return to 99 or 55, the green display layout, the button swap, hold-to-repeat, both sensor display start values, the valve proportion, and the clamp. It does not use the pyboard.
+That checks endless close at target 0, endless open at target 100%, relays staying on across calls, middle timed steps, steady display writes, HI and LO order, the 3-state mode hold, HI and LO blink 3 times with 0.5 seconds between blinks, return to 99 or 55, the green display layout, the button swap, hold-to-repeat, both sensor display start values, the valve proportion, and the clamp. It does not use the pyboard.
 
 The regression map is in `regression/record.md`.
 
@@ -187,8 +192,10 @@ When a later session is allowed to copy files to the board:
 10. Try to go below 55. Display 3 should show the set temperature, blink LO 3 times, with 0.5 seconds between each blink, and return to 55.
 11. Mode switch: put it on 1. Mode should stay 1. Put it on 2. Mode should stay 2. Put it in the middle. Mode should keep the latest stable mode. If the board starts with the switch in the middle, mode should be 1.
 12. Switch to 2-sensor mode, then back to 1-sensor mode. The bottom display should not stay on a wrong leftover `----`.
-13. Room temp near 25 should keep the valve target at 0, not a negative number.
-14. Use room temperature, or cold or hot water that Doaa brings.
-15. Check the water temperature with another thermometer.
-16. This test recorded other thermometers 21.6, 22.6, 23. Sensor 1 showed 26. Sensor 2 showed 25. Do not treat that as a calibration.
-17. Do not treat this as a working release until Doaa checks the new board copy.
+13. Room temp near 25 should keep the valve target at 0, not a negative number. The close drive should stay on until the target changes. Temperature reads should continue.
+14. If the target becomes 100%, the open drive should stay on until the target changes. Temperature reads should continue.
+15. A middle target should stop the end drive and use a timed step.
+16. Use room temperature, or cold or hot water that Doaa brings.
+17. Check the water temperature with another thermometer.
+18. This test recorded other thermometers 21.6, 22.6, 23. Sensor 1 showed 26. Sensor 2 showed 25. Do not treat that as a calibration.
+19. Do not treat this as a working release until Doaa checks the new board copy.
