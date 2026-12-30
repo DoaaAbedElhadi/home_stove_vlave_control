@@ -4,3 +4,7 @@
 _BOO~*
 _FAUC~*
 _LAST~*
+
+# Local Python cache from syntax checks
+__pycache__/
+*.pyc

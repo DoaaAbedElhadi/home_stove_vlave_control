@@ -1,37 +1,66 @@
-# First commit handoff
-
-This is the first project commit. The board code was not rewritten.
+# Handoff
 
 Nothing was written to the pyboard. The valve was not run.
 
-## What this commit contains
+The controller is treated as standalone for now. It does not need the iMac. iPad control was not added.
 
-- Recovered board files in `recovered-pyboard/`
-- Earlier setup handoff: `docs/agent_handoff_3_way_valve_temperature_controller_setup.md`
-- Recovery notes: `docs/pyboard-recovery.md`
-- Plan: `plans/stove-valve-control.plan.md`
-- Project rules: `preferences.md`
-- This handoff
+## What changed in this step
 
-Chat files are not in this commit. macOS sidecar files (`._*`, `.fseventsd`, `_BOO~*`, `_FAUC~*`, `_LAST~*`) are not in this commit.
+- Added a valid `boot.py` at the repo root. This is the replacement file for the board.
+- Left `recovered-pyboard/boot.py` as recovered: 366 bytes, every byte `0xFF`.
+- Did not invent `tmp_set.py`.
+- Did not write to the physical pyboard.
+
+## What `boot.py` does
+
+On a normal boot the pyboard runs `boot.py`, then sets up USB, then runs `main.py`. That is true with or without a computer attached. A USB charger can power the board.
+
+This `boot.py`:
+
+- Names `main.py` as the script to run after boot.
+- Keeps USB mode `VCP+MSC`: serial port plus USB flash drive.
+- Does not use `VCP+HID`. HID mode hides the USB drive, so files could not be copied later.
+- Exits. It does not loop.
+
+Official default `boot.py` text, from the pyboard USB tutorial:
+
+https://docs.micropython.org/en/latest/pyboard/tutorial/usb_mouse.html
+
+```
+# boot.py -- run on boot to configure USB and filesystem
+# Put app code in main.py
+
+import pyb
+#pyb.main('main.py') # main script to run after this one
+#pyb.usb_mode('VCP+MSC') # act as a serial and a storage device
+#pyb.usb_mode('VCP+HID') # act as a serial device and a mouse
+```
+
+The commented `VCP+MSC` line is the default. This project uncomments that mode and keeps the drive.
+
+Boot order: https://docs.micropython.org/en/latest/pyboard/general.html
+
+USB modes: https://docs.micropython.org/en/latest/library/pyb.html
+
+## `tmp_set.py` is still missing
+
+`main.py` still imports `from tmp_set import TMPSET`. `tmp_set.py` is still missing. It was not invented.
+
+A valid `boot.py` lets the board start. `main.py` still cannot run until `tmp_set.py` is restored, or `main.py` is changed so it no longer needs that file.
 
 ## Recovered board files
 
-Copied as recovered:
+Still in `recovered-pyboard/`:
 
-- `recovered-pyboard/main.py`
-- `recovered-pyboard/config.py`
-- `recovered-pyboard/faucet.py`
-- `recovered-pyboard/relay.py`
-- `recovered-pyboard/temp_sens.py`
-- `recovered-pyboard/tm1637.py`
-- `recovered-pyboard/last_tmp.txt` (empty)
-- `recovered-pyboard/lastÿÿýÿ.txt` (2 bytes, ASCII `98`)
-- `recovered-pyboard/boot.py`
-
-`boot.py` is as recovered: 366 bytes, every byte `0xFF`. It is not valid Python.
-
-`tmp_set.py` was missing on the board. It is not in this commit. It was not invented. `main.py` still imports `from tmp_set import TMPSET`.
+- `main.py`
+- `config.py`
+- `faucet.py`
+- `relay.py`
+- `temp_sens.py`
+- `tm1637.py`
+- `last_tmp.txt` (empty)
+- `lastÿÿýÿ.txt` (2 bytes, ASCII `98`)
+- `boot.py` (broken, all `0xFF`)
 
 ## Pin names from the recovered code
 
@@ -44,11 +73,16 @@ Copied as recovered:
 
 ## How to test
 
-Do not write these files to the board yet. `boot.py` is broken and `tmp_set.py` is missing, so the recovered `main.py` cannot start as-is.
+Do not write these files to the board yet. Do not run the valve.
 
-When a later session tests:
+This step only checked that the new `boot.py` is valid Python text. It was not run on the pyboard.
+
+When a later session is allowed to copy files to the board:
 
 1. Keep the controller off the heating system.
-2. Use room temperature, or cold or hot water that Doaa brings.
-3. Check the water temperature with another thermometer.
-4. Do not treat this recovered code as a working release.
+2. Copy the new root `boot.py` to the board. Do not copy `recovered-pyboard/boot.py`.
+3. Leave USB drive mode on, so the board still appears as a USB drive.
+4. Power the board with no computer attached and confirm it boots. `main.py` will still fail until `tmp_set.py` is handled.
+5. Use room temperature, or cold or hot water that Doaa brings.
+6. Check the water temperature with another thermometer.
+7. Do not treat this as a working release.
