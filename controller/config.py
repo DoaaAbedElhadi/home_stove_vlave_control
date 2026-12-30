@@ -28,10 +28,15 @@ config.tmp_set['wrn_blk_delay'] = config.main.loop_delay / config.tmp_set.wrn_bl
 # Doaa named the save file set_temp.txt. Old last_tmp.txt is not used.
 config.tmp_set['set_temp_file'] = 'set_temp.txt'
 config.tmp_set['sample_interval'] = 0.2
-# Plus button: Y11 and 5V. Minus button: Y12 and 5V.
+# Live button test: plus and minus were swapped on the first pin names.
+# Working pins after that test: plus Y12 and 5V, minus Y11 and 5V.
 # A press connects the pin to 5V, so the pin reads high.
-config.tmp_set['plus_pin'] = 'Y11'
-config.tmp_set['minus_pin'] = 'Y12'
+config.tmp_set['plus_pin'] = 'Y12'
+config.tmp_set['minus_pin'] = 'Y11'
+# Hold a button to keep changing the set temperature.
+# These two times are code choices for the hold. They are not a measured test.
+config.tmp_set['hold_delay'] = 0.6
+config.tmp_set['hold_repeat'] = 0.2
 # Display 3 shows the set temperature. Clock Y3, data Y4.
 config.tmp_set['display_clk'] = 'Y3'
 config.tmp_set['display_dio'] = 'Y4'

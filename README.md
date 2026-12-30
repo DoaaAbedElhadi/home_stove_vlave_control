@@ -5,6 +5,7 @@ Recovered pyboard code and working controller code for the stove 3-way valve.
 Start with `HANDOFF.md`. Sensor decode and the calibration note are in `docs/sensor-check.md`.
 
 - Working code: `controller/`
+- Timed valve rule: `controller/valve_rule.py`
 - New MAX6675 decode: `controller/max6675.py`
 - Live sensor reads: `controller/temp_sens.py` uses that decode
 - Recovered board copy: `recovered-pyboard/`

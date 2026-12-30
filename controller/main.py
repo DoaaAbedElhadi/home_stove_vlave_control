@@ -1,7 +1,9 @@
 # Working controller main loop.
 # Recovered copy stays in recovered-pyboard/main.py.
-# Valve travel uses open_travel_time, not one shared range.
-# The new timed valve rule is a later step. This file keeps the recovered loop.
+# Valve travel uses open_travel_time and close_travel_time.
+# The timed valve rule is in valve_rule.py.
+# On start, both sensor displays show their start value.
+# Mode 1 still shows sensor 2. Leaving mode 2 does not leave ----.
 
 from time import sleep
 from temp_sens import SENSOR
@@ -10,6 +12,7 @@ from tmp_set import TMPSET
 from config import config
 from machine import Pin
 from faucet import FAU
+from valve_rule import target_position
 
 
 class Main():
@@ -24,6 +27,10 @@ class Main():
         # self.temp_sensor_2: the lower sensor
         self.temp_sensor_1 = SENSOR(1, cs=Pin(Pin.board.X5, Pin.OUT))
         self.temp_sensor_2 = SENSOR(2, cs=Pin(Pin.board.Y5, Pin.OUT))
+        # On start, both sensor displays show their start value.
+        DISPLAY.show_start_values()
+        self.temp_sensor_1.get_temp()
+        self.temp_sensor_2.get_temp()
         self.fau = FAU()
         self.tmp_set = TMPSET()
 
@@ -38,44 +45,37 @@ class Main():
 
             current_tmp_1 = self.temp_sensor_1.get_temp()
             print('MAIN: SENSE 1: {}'.format(current_tmp_1))
-            current_tmp_2 = None
+            # Always show sensor 2, so both sensor displays keep a start or current value.
+            current_tmp_2 = self.temp_sensor_2.get_temp()
+            print('MAIN: SENSE 2: {}'.format(current_tmp_2))
             if mode:
-                current_tmp_2 = self.temp_sensor_2.get_temp()
-                print('MAIN: SENSE 2: {}'.format(current_tmp_2))
                 self.sens2_initialized = True
-            else:
-                if self.sens2_initialized:
-                    print('reset disp 2')
-                    DISPLAY.reset_display(2)
+            elif self.sens2_initialized:
+                print('leave mode 2, keep sensor 2 display value')
+                self.sens2_initialized = False
             print('')
 
             usr_tmp = self.tmp_set.get_temp()
-            new_position = self.calc(usr_tmp, current_tmp_1, current_tmp_2)
+            new_position = self.calc(
+                usr_tmp,
+                current_tmp_1,
+                current_tmp_2,
+                two_sensor_mode=bool(mode),
+            )
             print('[MAIN]:NEW=>{}'.format(new_position))
             self.fau.positioning(new_position)
             sleep(config.main.loop_delay)
 
-    def calc(self, usr_tmp, current_tmp_1, current_tmp_2=None):
-        new_position = 0
-        if current_tmp_2:
-            if current_tmp_1 >= config.tmp_set.max and current_tmp_2 <= config.tmp_set.min:
-                new_position = self.fau.set_lowr_position(update=True, inc=True, dec=False)
-            if current_tmp_1 < config.tmp_set.max or current_tmp_2 > config.tmp_set.min:
-                new_position = self.fau.set_lowr_position(update=True, inc=False, dec=True)
-
-        self.temp_range = config.tmp_set.max - config.tmp_set.min  # 99 - 55 = 44
-        self.fau_range = config.fau.open_travel_time - new_position
-        self.position_step = self.fau_range / self.temp_range
-
-        if current_tmp_1 < (usr_tmp - config.calc.lower_temp_delta):
-            current_position = self.fau.get_current_position()
-            new_position = current_position - self.position_step * (usr_tmp - current_tmp_1)
-
-        if current_tmp_1 > (usr_tmp + config.calc.upper_temp_delta):
-            current_position = self.fau.get_current_position()
-            new_position = current_position + self.position_step * (current_tmp_1 - usr_tmp)
-
-        return new_position
+    def calc(self, usr_tmp, current_tmp_1, current_tmp_2=None, two_sensor_mode=False):
+        current_position = self.fau.get_current_position()
+        sensor_2 = current_tmp_2 if two_sensor_mode else None
+        return target_position(
+            current_tmp_1,
+            usr_tmp,
+            sensor_2=sensor_2,
+            current_position=current_position,
+            two_sensor_mode=two_sensor_mode,
+        )
 
 
 # Do not start the loop when tests import this file.

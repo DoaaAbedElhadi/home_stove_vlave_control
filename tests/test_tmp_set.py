@@ -12,7 +12,7 @@ if CONTROLLER not in sys.path:
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from fakes import FakeDisplay, FakePin, FakeSleep
+from fakes import FakeClock, FakeDisplay, FakePin, FakeSleep
 from tmp_set import TMPSET, SetTempControl
 from config import config
 
@@ -91,6 +91,7 @@ class SetTempButtonTest(unittest.TestCase):
         self.sleep = FakeSleep()
         self.plus = FakePin(0)
         self.minus = FakePin(0)
+        self.clock = FakeClock()
         self.tmp = TMPSET(
             plus=self.plus,
             minus=self.minus,
@@ -98,6 +99,7 @@ class SetTempButtonTest(unittest.TestCase):
             path=self.path,
             sleep_fn=self.sleep,
             start_thread=False,
+            now_fn=self.clock,
         )
 
     def tearDown(self):
@@ -127,11 +129,28 @@ class SetTempButtonTest(unittest.TestCase):
         handle.close()
         self.assertEqual(saved, '74')
 
-    def test_hold_plus_steps_only_once(self):
+    def test_hold_plus_repeats_after_delay(self):
         self.plus.press()
         self.assertEqual(self.tmp.get_temp(), 76)
+        self.clock.advance(0.2)
         self.assertEqual(self.tmp.get_temp(), 76)
+        self.clock.advance(0.4)
+        self.assertEqual(self.tmp.get_temp(), 77)
+        self.clock.advance(0.2)
+        self.assertEqual(self.tmp.get_temp(), 78)
         self.plus.release()
+        self.tmp.get_temp()
+        handle = open(self.path, 'r')
+        saved = handle.read().strip()
+        handle.close()
+        self.assertEqual(saved, '78')
+
+    def test_hold_minus_repeats_after_delay(self):
+        self.minus.press()
+        self.assertEqual(self.tmp.get_temp(), 74)
+        self.clock.advance(0.6)
+        self.assertEqual(self.tmp.get_temp(), 73)
+        self.minus.release()
         self.tmp.get_temp()
 
     def test_above_99_blinks_hi_3_times_and_returns_to_99(self):
@@ -163,12 +182,12 @@ class SetTempButtonTest(unittest.TestCase):
 
 class SetTempPinTest(unittest.TestCase):
     def test_plus_minus_and_display_3_pins(self):
-        self.assertEqual(TMPSET.PLUS_PIN, 'Y11')
-        self.assertEqual(TMPSET.MINUS_PIN, 'Y12')
+        self.assertEqual(TMPSET.PLUS_PIN, 'Y12')
+        self.assertEqual(TMPSET.MINUS_PIN, 'Y11')
         self.assertEqual(TMPSET.DISPLAY_CLK, 'Y3')
         self.assertEqual(TMPSET.DISPLAY_DIO, 'Y4')
-        self.assertEqual(config.tmp_set.plus_pin, 'Y11')
-        self.assertEqual(config.tmp_set.minus_pin, 'Y12')
+        self.assertEqual(config.tmp_set.plus_pin, 'Y12')
+        self.assertEqual(config.tmp_set.minus_pin, 'Y11')
         self.assertEqual(config.tmp_set.display_clk, 'Y3')
         self.assertEqual(config.tmp_set.display_dio, 'Y4')
         self.assertEqual(config.tmp_set.set_temp_file, 'set_temp.txt')
@@ -176,6 +195,8 @@ class SetTempPinTest(unittest.TestCase):
         self.assertEqual(config.tmp_set.max, 99)
         self.assertEqual(config.tmp_set.default, 75)
         self.assertEqual(config.tmp_set.wrn_blk_times, 3)
+        self.assertEqual(config.tmp_set.hold_delay, 0.6)
+        self.assertEqual(config.tmp_set.hold_repeat, 0.2)
 
 
 if __name__ == '__main__':

@@ -1,59 +1,70 @@
 # Handoff
 
-Nothing was written to the pyboard. The valve was not run.
+Nothing was written to the pyboard in this step. The valve was not run.
 
 The controller is treated as standalone for now. It does not need the iMac. iPad control was not added.
 
 ## What changed in this step
 
-- `controller/temp_sens.py` now uses `controller/max6675.py` for live sensor reads.
-- Decode follows the MAX6675 sheet: D14–D3, times 0.25. Open thermocouple is bit D2, and that is a fault (`-254`).
-- Did not change `recovered-pyboard/`. Recovered `temp_sens.py` still has the old decode.
-- Did not reuse the old FACTOR/FIX correction. Those numbers belong to the old decode. A later thermometer check can say if a correction is needed.
-- Display pins stay the same: display 1 CLK `Y1` DIO `Y2`, display 2 CLK `X9` DIO `X10`.
-- Sensor pins stay the same: sensor 1 chip select `X5`, SO `X7`, SCK `X6`; sensor 2 chip select `Y5`, SO `Y7`, SCK `Y6`.
-- `X8` and `Y8` are not used. Sensor reads use chip select, clock, and data in only.
-- Recorded Doaa's two-sensor order in the plan. When the valve is open and water is moving, use sensor 1 as the main heat reading. When the valve is closed, if sensor 2 reaches the set temperature, open the valve. If sensor 1 jumps high while the valve is closed, do not treat that alone as proof the water is that hot. The new valve rule is still a later step.
-- Added unit tests for the live read path, including 25.00 C (`0x0320`) and an open fault.
-- Unit tests still run without the pyboard: `python3 scripts/run_unit_tests.py`.
-- The regression map is in `regression/record.md`.
-- Did not write to the physical pyboard. Did not run the valve.
+Doaa tested the board. The button test is partly done. These issues were found, and the working code in `controller/` was updated. The new files were not copied to the board.
 
-## MAX6675 decode
+- Plus and minus were swapped. Minus increased the set temp. Plus decreased it. Working pins are now plus `Y12` and minus `Y11`.
+- Holding a button did not keep changing the value. Hold-to-repeat is now in `controller/tmp_set.py`. After 0.6 seconds, the value keeps changing every 0.2 seconds. Those two times are code choices, not a measured test.
+- There is no blue display. Top is green: set temperature. Middle is red: sensor 1. Bottom is red: sensor 2.
+- Code still maps display 1 to CLK `Y1` DIO `Y2` and display 2 to CLK `X9` DIO `X10`. Sensor 1 showed on the middle display, so that mapping stays. No pin swap was made.
+- On start, both sensor displays show their start value (`-254`). Mode 2 showed 25 on the bottom display. Back to mode 1, that display had shown `----`. Leaving mode 2 now keeps the sensor 2 start or current value. It does not leave `----`.
+- The timed valve rule is in `controller/valve_rule.py`. At or below 55: closed. At or above 99: open. Between 55 and 99: open in proportion. Target is clamped between 0 and `open_travel_time`. The live log NEW value around `-119` cannot happen with this rule.
+- Two-sensor order: when the valve is open, use sensor 1. When the valve is closed, if sensor 2 reaches the set temperature, open. A high sensor 1 jump while the valve is closed is not treated as proof the water is that hot.
+- Start still closes the valve for `close_travel_time`. After that, the target stays between 0 and full travel.
+- `recovered-pyboard/` was not changed.
+- Unit tests: `python3 scripts/run_unit_tests.py`. 62 tests, all passed. Map is in `regression/record.md`.
 
-Datasheet: https://www.analog.com/media/en/technical-documentation/data-sheets/max6675.pdf
+## Display colors and pins
 
-- 16-bit word.
-- D14–D3: 12-bit temperature.
-- Each count is 0.25 C.
-- D2 high: open thermocouple. Treat as a fault.
-- Decode: `((word >> 3) & 0x0FFF) * 0.25`.
-- Example: word `0x0320` is 25.00 C.
-- Example: word `0x0004` is an open fault.
+Live check from Doaa:
 
-## Working code folder
+- Top display: green. Set temperature. Clock `Y3`, data `Y4`.
+- Middle display: red. Sensor 1. CLK `Y1`, DIO `Y2`.
+- Bottom display: red. Sensor 2. CLK `X9`, DIO `X10`.
+- There is no blue display.
 
-Use `controller/` for later board copies. Do not copy files from `recovered-pyboard/` except as a record of the old board.
-
-- `controller/tmp_set.py`: set temperature, buttons, display 3, save file
-- `controller/max6675.py`: MAX6675 datasheet decode
-- `controller/temp_sens.py`: live reads use `max6675.py`. Display pins stay the same
-- `controller/config.py`: recovered values, plus the two travel times
-- `controller/main.py`: recovered loop, using `open_travel_time`
-- `controller/faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`
-- `controller/relay.py`, `controller/tm1637.py`: copies of recovered modules
+Code uses display 1 for sensor 1 and display 2 for sensor 2. That matches the live middle and bottom displays. Pins were not swapped.
 
 ## Set temperature rules
 
-- Plus button: `Y11` and `5V`
-- Minus button: `Y12` and `5V`
+- Plus button: `Y12` and `5V`
+- Minus button: `Y11` and `5V`
 - A press joins the pin to `5V`, so the code treats a high pin as pressed
+- Hold a button to keep changing the set temperature
 - Display 3: clock `Y3`, data `Y4`. This is the set temperature display
 - Set temp stays between 55 and 99
 - Last set point is saved in `set_temp.txt` and read on start
 - Empty file: start at 75 and blink 3 times
 - Above 99: blink HI 3 times and return to 99
 - Below 55: blink LO 3 times and return to 55
+
+## Valve rule
+
+- At or below 55: position 0, closed
+- At or above 99: position `open_travel_time`, open
+- Between 55 and 99: `open_part = (measured_temp - 55) / (99 - 55)`, then times `open_travel_time`
+- Clamp the target between 0 and full travel
+- Open uses `open_travel_time`. Close uses `close_travel_time`. Both are 105 from Doaa's measurement
+- Mode 1 uses sensor 1
+- Mode 2 uses the agreed two-sensor order
+
+## Working code folder
+
+Use `controller/` for later board copies. Do not copy files from `recovered-pyboard/` except as a record of the old board.
+
+- `controller/tmp_set.py`: set temperature, buttons, hold-to-repeat, display 3, save file
+- `controller/valve_rule.py`: timed valve proportion, clamp, two-sensor order
+- `controller/max6675.py`: MAX6675 datasheet decode
+- `controller/temp_sens.py`: live reads use `max6675.py`. Display pins stay the same
+- `controller/config.py`: recovered values, plus the two travel times and swapped button pins
+- `controller/main.py`: shows both sensor displays, uses `valve_rule.py`
+- `controller/faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`, clamp 0 to full travel
+- `controller/relay.py`, `controller/tm1637.py`: copies of recovered modules
 
 ## What `boot.py` does
 
@@ -105,21 +116,19 @@ Still in `recovered-pyboard/`:
 - Mode: `X1` input. Active sensors = mode + 1.
 - Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Old comment: upper sensor. Code bus: `SPI(1)`.
 - Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`. Old comment: lower sensor. Code bus: `SPI(2)`.
-- SPI is for the sensor boards. Doaa answered the SPI pins. SO and SCK match the default SPI data-in and clock pins.
-- `X8` and `Y8` are not used. Sensor reads use chip select, clock, and data in only.
+- SPI is for the sensor boards. `X8` and `Y8` are not used.
 - Sensor boards: `MAX6675K`, from Doaa's photo.
-- Display 1: CLK `Y1`, DIO `Y2`.
-- Display 2: CLK `X9`, DIO `X10`.
-- Display 3: clock `Y3`, data `Y4`. Set temperature display.
+- Display 1: CLK `Y1`, DIO `Y2`. Middle, red, sensor 1.
+- Display 2: CLK `X9`, DIO `X10`. Bottom, red, sensor 2.
+- Display 3: clock `Y3`, data `Y4`. Top, green, set temperature.
 - Displays use TM1637 clock and data, not SPI.
-- Display colors from Doaa: blue inlet, green set temp, red outlet.
-- Plus button: `Y11` and `5V`. Minus button: `Y12` and `5V`.
+- Plus button: `Y12` and `5V`. Minus button: `Y11` and `5V`.
 - Faucet relays: `X12` and `X11`. Both active-low.
 - Travel times in working config: `open_travel_time` 105, `close_travel_time` 105.
 
 ## How to test
 
-Do not write these files to the board yet. Do not run the valve.
+Do not write these files to the board in this step. Do not run the valve.
 
 Computer tests, no pyboard:
 
@@ -127,26 +136,23 @@ Computer tests, no pyboard:
 python3 scripts/run_unit_tests.py
 ```
 
-That checks the datasheet words, including 25.00 C and an open fault. It also checks that live `controller/temp_sens.py` reads use that decode, and that display pins stay `Y1`/`Y2` and `X9`/`X10`. It does not use the pyboard.
+That checks the button swap, hold-to-repeat, both sensor display start values, the valve proportion, and the clamp. It does not use the pyboard.
 
 The regression map is in `regression/record.md`.
-Sensor decode notes stay in `docs/sensor-check.md`. That live sensor check was not run in this step.
 
 When a later session is allowed to copy files to the board:
 
 1. Keep the controller off the heating system. First tests use that.
-2. Copy the new root `boot.py` to the board. Do not copy `recovered-pyboard/boot.py`.
-3. Copy the files from `controller/` to the board. Do not copy `recovered-pyboard/`.
-4. Leave USB drive mode on, so the board still appears as a USB drive.
-5. Power the board with no computer attached.
-6. Check display 3. If `set_temp.txt` is empty, it should start at 75 and blink 3 times.
-7. Press plus (`Y11`) and minus (`Y12`). The set temp should stay between 55 and 99.
+2. Copy the files from `controller/` to the board. Do not copy `recovered-pyboard/`. Also copy `valve_rule.py`.
+3. Leave USB drive mode on, so the board still appears as a USB drive.
+4. Power the board with no computer attached.
+5. On start, both sensor displays should show their start value, then the sensor readings.
+6. Top green display: set temp. If `set_temp.txt` is empty, it should start at 75 and blink 3 times.
+7. Press plus (`Y12`) and minus (`Y11`). Plus should increase. Minus should decrease. Hold should keep changing the value.
 8. Try to go above 99. Display 3 should blink HI 3 times and show 99.
 9. Try to go below 55. Display 3 should blink LO 3 times and show 55.
-10. Power off and on. The last set temp should come back from `set_temp.txt`.
-11. Use room temperature, or cold or hot water that Doaa brings.
-12. Check the water temperature with another thermometer.
-13. Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`. `X8` and `Y8` are not used.
-14. Display 1: CLK `Y1`, DIO `Y2`. Display 2: CLK `X9`, DIO `X10`.
-15. A datasheet word for 25.00 C should show about 25, not the old corrected 23.
-16. Do not treat this as a working release until Doaa checks the buttons and a live sensor read on the board.
+10. Switch to 2-sensor mode, then back to 1-sensor mode. The bottom display should not stay on a wrong leftover `----`.
+11. Room temp near 25 should keep the valve target at 0, not a negative number.
+12. Use room temperature, or cold or hot water that Doaa brings.
+13. Check the water temperature with another thermometer.
+14. Do not treat this as a working release until Doaa checks the new board copy.
