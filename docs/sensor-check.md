@@ -171,7 +171,13 @@ A check of sensor 2, or of the spare probe, does not prove the same result for s
 
 Do not copy old `FACTOR_1` / `FIX_1` / `FACTOR_2` / `FIX_2` onto a new decode. Those numbers belong to the recovered math.
 
-This step did not run the check. `tmp_set.py` is still missing, so recovered `main.py` still cannot run as-is.
+This step did not run a full calibration. Doaa later tested the board and recorded these readings. They are a record only. They are not a calibration, and they are not a calibration fix.
+
+- Other thermometers: 21.6, 22.6, 23
+- Sensor 1 shows 26
+- Sensor 2 shows 25
+
+Do not invent a calibration method or an offset from these numbers.
 
 ## Pins, for a later test
 

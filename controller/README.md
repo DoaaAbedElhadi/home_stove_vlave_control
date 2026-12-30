@@ -6,7 +6,8 @@ This folder is the working code for the stove valve controller.
 
 ## Files
 
-- `tmp_set.py`: set-temperature code. Plus and minus pins were swapped after the live button test. Hold-to-repeat is included. The green display shows two set-temp digits, a blank third digit, and the mode on the right.
+- `tmp_set.py`: set-temperature code. Plus and minus pins were swapped after the live button test. Hold-to-repeat is included. The green display shows two set-temp digits, a blank third digit, and the mode on the right. The set temperature shows normally. HI or LO blinks only when a limit is hit.
+- `mode_switch.py`: 3-state mode hold. Middle keeps the latest stable mode. No latest mode yet: mode 1.
 - `valve_rule.py`: timed valve rule. At or below 55 closed. At or above 99 open. Between those, open in proportion. Clamp 0 to full travel.
 - `max6675.py`: MAX6675 datasheet decode. Temperature bits, times 0.25. Open thermocouple (bit D2) is a fault. No old FACTOR/FIX correction.
 - `temp_sens.py`: live sensor reads use `max6675.py`. Display pins stay the same. No old FACTOR/FIX correction.
@@ -14,7 +15,7 @@ This folder is the working code for the stove valve controller.
 - `main.py`: shows both sensor displays on start. Uses `valve_rule.py`.
 - `faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`. Target stays between 0 and full travel.
 - `relay.py`: copy of the recovered module.
-- `tm1637.py`: working display driver. `show()` clears all 4 digits, then writes the text.
+- `tm1637.py`: working display driver. `show()` writes all 4 digits. It does not blank first, so the displays stay steady.
 
 ## Pins used by `tmp_set.py`
 
@@ -36,8 +37,12 @@ This folder is the working code for the stove valve controller.
 - Plus increases. Minus decreases. Hold keeps changing the value
 - Saved in `set_temp.txt` and read on start
 - Empty file: start at 75 and blink 3 times
+- Show the set temperature normally
 - Above 99: blink HI 3 times, with 0.5 seconds between each blink, and return to 99
 - Below 55: blink LO 3 times, with 0.5 seconds between each blink, and return to 55
+- HI and LO blink only when a limit is hit
 - Green display: two set-temp digits, third digit off, rightmost digit `1` or `2` for the mode
+- Displays stay steady. They do not flash on each refresh
+- Mode switch: 3-state, 1 / middle / 2. Middle keeps the latest stable mode. No latest mode yet: mode 1
 
 Do not copy these files to the pyboard until a later step says to.
