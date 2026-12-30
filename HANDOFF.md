@@ -6,16 +6,14 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
-- Recorded Doaa's set-temp answers in `plans/stove-valve-control.plan.md`.
-- The low setting is the lower limit. Doaa confirmed the lower limit stays 55.
-- Doaa confirmed the high limit stays 99.
-- The set temperature stays between 55 and 99. The plus and minus buttons set it.
-- Save the last set point in a file and read it on start.
-- If the file is empty, the initial set temp is 75, and blink 3 times.
-- If trying to go above the high limit, blink HI 3 times and return to the high limit.
-- If trying to go below the lower limit, show LO. Doaa did not say LO blinks 3 times. That blink count was not invented.
-- The old user setpoint stays.
-- Left the other open questions open. LO return-to-limit and the set-point file name stay open.
+- Recorded Doaa's latest answers in `plans/stove-valve-control.plan.md`.
+- Two-sensor mode: the valve follows both sensors. There is a delta between them. The delta is not constant. No delta number was invented.
+- If sensor 2 is hot while the valve is closed, the valve should open. Hot means sensor 2 reached the set point at least.
+- The set temperature stays, as in her earlier answer. The new rule does not use only the low and high settings.
+- Sensor boards are `MAX6675K`, from Doaa's photo. They are not `MAX31865`. Earlier photo labels that looked like `MAX31865` were wrong or misread.
+- Doaa asked which pins drive the other 2 displays. Code says display 1 is CLK `Y1` and DIO `Y2`. Display 2 is CLK `X9` and DIO `X10`. Third display pins are still unknown.
+- Doaa asked what SPI is used for. SPI is for the sensor boards. Displays use TM1637 clock and data, not SPI.
+- Left these open: LO return to 55, set-point file name, measured travel, calibration, button test, third display pins, SPI wire check.
 - Did not write to the physical pyboard. Did not run the valve.
 
 ## What `boot.py` does
@@ -72,10 +70,13 @@ Still in `recovered-pyboard/`:
 ## Pin names from the recovered code
 
 - Mode: `X1` input. Active sensors = mode + 1.
-- Sensor 1 chip-select: `X5`. Old comment: upper sensor.
-- Sensor 2 chip-select: `Y5`. Old comment: lower sensor.
+- Sensor 1 chip-select: `X5`. Old comment: upper sensor. Code bus: `SPI(1)`.
+- Sensor 2 chip-select: `Y5`. Old comment: lower sensor. Code bus: `SPI(2)`.
+- SPI is for the sensor boards. SPI wire check on the live board is still open.
+- Sensor boards: `MAX6675K`, from Doaa's photo.
 - Display 1: CLK `Y1`, DIO `Y2`.
 - Display 2: CLK `X9`, DIO `X10`.
+- Displays use TM1637 clock and data, not SPI.
 - Display colors from Doaa: blue inlet, green set temp, red outlet. Third display pins are still unknown.
 - Plus button: `Y11` and `5V`. Minus button: `Y12` and `5V`. Button test is still open.
 - Set temperature: between 55 and 99, set by the plus and minus buttons. Lower limit 55. High limit 99.
@@ -86,7 +87,7 @@ Still in `recovered-pyboard/`:
 
 Do not write these files to the board yet. Do not run the valve.
 
-This step only recorded set-temp answers in the plan. It did not write to the pyboard.
+This step only recorded Doaa's latest answers in the plan. It did not write to the pyboard.
 
 When a later session is allowed to copy files to the board:
 
