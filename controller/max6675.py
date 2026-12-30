@@ -20,8 +20,9 @@
 # recovered-pyboard/temp_sens.py. Those numbers belong to the old
 # decode. A later thermometer check can add a correction if needed.
 #
-# Recovered temp_sens.py is left unchanged. This file does not
-# write to the pyboard.
+# controller/temp_sens.py uses this decode for live reads.
+# recovered-pyboard/temp_sens.py is left unchanged. This file does
+# not write to the pyboard.
 
 OPEN_BIT = 0x0004
 TEMP_SHIFT = 3

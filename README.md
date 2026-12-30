@@ -6,6 +6,7 @@ Start with `HANDOFF.md`. Sensor decode and the calibration note are in `docs/sen
 
 - Working code: `controller/`
 - New MAX6675 decode: `controller/max6675.py`
+- Live sensor reads: `controller/temp_sens.py` uses that decode
 - Recovered board copy: `recovered-pyboard/`
 - Unit tests: `python3 scripts/run_unit_tests.py`
 - Regression map: `regression/record.md`

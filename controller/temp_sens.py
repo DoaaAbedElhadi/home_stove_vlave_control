@@ -1,69 +1,69 @@
-from tm1637 import TM1637
-from machine import Pin
-from machine import SPI
+# Working sensor reads for the stove valve controller.
+# Recovered copy stays in recovered-pyboard/temp_sens.py. Do not edit that copy.
+#
+# Live reads use controller/max6675.py:
+#   temperature bits D14-D3, times 0.25
+#   open thermocouple is bit D2, treated as a fault
+# The old FACTOR/FIX correction is not used. Those numbers belong
+# to the recovered decode.
+#
+# Display pins stay the same:
+#   Display 1: CLK Y1, DIO Y2
+#   Display 2: CLK X9, DIO X10
+# Sensor SPI stays the same:
+#   Sensor 1: SPI(1), chip select from main.py (X5)
+#   Sensor 2: SPI(2), chip select from main.py (Y5)
+
 from config import config
+from max6675 import OpenThermocoupleError, decode_bytes
 from time import sleep
-import _thread
-from time import time
 
-# from adafruit_max31865 import MAX31865
+try:
+    from tm1637 import TM1637
+except ImportError:
+    TM1637 = None
 
-class TempCorrection():
-    FACTOR_1 = 0.441871
-    FIX_1 = 0.646635
-    FACTOR_2 = 0.44858
-    FIX_2 = 1.38136
+try:
+    from machine import Pin
+    from machine import SPI
+except ImportError:
+    Pin = None
+    SPI = None
 
-    # FACTOR_1 = 1
-    # FIX_1 = 0
-    # FACTOR_2 = 1
-    # FIX_2 = 0
-
-    # S_FACTOR_1 = -0.00012848
-    # FACTOR_1 = 0.462111
-    # FIX_1 = -0.129625
-
-    # S_FACTOR_2 = -0.000248844
-    # FACTOR_2 = 0.486389
-    # FIX_2 = -0.0155035
-
-    def __init__(self, sensor):
-        self.sensor = sensor
-
-    def correction(self, temp):
-        factor = eval('TempCorrection.FACTOR_{0}'.format(self.sensor))
-        fix = eval('TempCorrection.FIX_{0}'.format(self.sensor))
-        t = factor * temp + fix
-        # print('{}:{} => {}'.format(self.sensor, temp, t))
-        # s_factor = eval('TempCorrection.S_FACTOR_{0}'.format(self.sensor))
-        # factor = eval('TempCorrection.FACTOR_{0}'.format(self.sensor))
-        # fix = eval('TempCorrection.FIX_{0}'.format(self.sensor))
-        # t = s_factor * pow(temp, 2) + factor * temp + fix
-        return t
+try:
+    import _thread
+except ImportError:
+    _thread = None
 
 
 class DISPLAY():
+    # Same pins as the recovered display code.
     CLK_PIN = {}
-    CLK_PIN[1] = Pin.board.Y1
-    CLK_PIN[2] = Pin.board.X9
+    CLK_PIN[1] = 'Y1'
+    CLK_PIN[2] = 'X9'
     DIO_PIN = {}
-    DIO_PIN[1] = Pin.board.Y2
-    DIO_PIN[2] = Pin.board.X10
+    DIO_PIN[1] = 'Y2'
+    DIO_PIN[2] = 'X10'
     DEVICES = {}
     ACTIVE_SENSORS = 1
     VAL1 = config.temp_sens.fault_data
     VAL2 = config.temp_sens.fault_data
 
-    def __init__(self, sensor = None):
+    def __init__(self, sensor=None, display=None):
 
         self.sensor = sensor
-        print('Init display {}, DIO:{}, CLK:{}'.format(self.sensor, DISPLAY.DIO_PIN[self.sensor], DISPLAY.CLK_PIN[self.sensor]))
+        clk_name = DISPLAY.CLK_PIN[self.sensor]
+        dio_name = DISPLAY.DIO_PIN[self.sensor]
+        print('Init display {}, DIO:{}, CLK:{}'.format(self.sensor, dio_name, clk_name))
         if self.sensor > 2:
             print('Max available sensors are 2 and not {}!'.format(self.sensor))
 
-        self.display = TM1637(
-                                clk = DISPLAY.CLK_PIN[self.sensor],
-                                dio = DISPLAY.DIO_PIN[self.sensor])
+        if display is None:
+            clk = getattr(Pin.board, clk_name)
+            dio = getattr(Pin.board, dio_name)
+            self.display = TM1637(clk=clk, dio=dio)
+        else:
+            self.display = display
         DISPLAY.DEVICES[self.sensor] = self.display
         DISPLAY.VAL = config.temp_sens.fault_data
         self.display.show('')
@@ -72,25 +72,6 @@ class DISPLAY():
     def display_temp(self, temp):
         self.display.show('')
         self.display.temperature(temp)
-        # if DISPLAY.ACTIVE_SENSORS == 1:
-        #     self.display.show('')
-        #     self.display.temperature(temp)
-        # elif DISPLAY.ACTIVE_SENSORS == 2:
-        #     try:
-        #         exec('DISPLAY.VAL{} = {}'.format(self.sensor, temp))
-        #     except Exception as e:
-        #         self.display.show('')
-        #         self.display.show(config.temp_sens.fault_data_str)
-        #         print('Max available sensors are 2 and not {}!'.format(self.sensor))
-        #         print(e)
-        #         return
-        #     # self.display.temperature2(DISPLAY.VAL1, DISPLAY.VAL2)
-        #     self.display.show('')
-        #     self.display.show(str(DISPLAY.VAL1) + str(DISPLAY.VAL2))
-        # else:
-        #     print('Max available sensors are 2 and not {}!'.format(DISPLAY.ACTIVE_SENSORS))
-        #     print('Resetting it to 2.')
-        #     DISPLAY.ACTIVE_SENSORS = 2
 
     @staticmethod
     def reset_display(num):
@@ -101,34 +82,41 @@ class DISPLAY():
 
 class SENSOR:
     MEASUREMENT_PERIOD_MS = 1000
+    # Sensor 2 comment from recovered code: SCK Y6, SO Y7.
     # SCK_PIN = Pin(Pin.board.Y6, Pin.OUT)
     # SO_PIN = Pin(Pin.board.Y7, Pin.IN)
 
-    def __init__(self, spi_num, cs):
+    def __init__(self, spi_num, cs, spi=None, display=None, start_thread=None):
 
         self.spi_num = spi_num
         self.cs = cs
 
-        self.tc = TempCorrection(self.spi_num)
+        if spi is None:
+            self.spi = SPI(self.spi_num)
+        else:
+            self.spi = spi
 
-        self.spi = SPI(self.spi_num)
-
-        self.display = DISPLAY(self.spi_num)
+        if display is None:
+            self.display = DISPLAY(self.spi_num)
+        else:
+            self.display = display
 
         self.temp_samples = []
         self.temp = config.temp_sens.fault_data
 
-        _thread.start_new_thread(self._read, [])
+        if start_thread is None:
+            start_thread = True
+        if start_thread and _thread is not None:
+            _thread.start_new_thread(self._read, [])
 
     def temp_c(self, data):
-        temp = data[0] << 8 | data[1]
-        if temp & 0x0001:
-            # print('[SENSOR {}]: Failed to read data [{}]'.format(self.spi_num, data))
-            return config.temp_sens.fault_data  # Fault reading data.
-        temp >>= 2
-        if temp & 0x2000:
-            temp -= 16384  # Sign bit set, take 2's compliment.
-        return round(self.tc.correction(int(temp * 0.25)))
+        # Datasheet decode from max6675.py. No old FACTOR/FIX correction.
+        try:
+            temp = decode_bytes(data)
+        except OpenThermocoupleError:
+            return config.temp_sens.fault_data
+        # Display and the sample average use whole degrees.
+        return round(temp)
 
     def temp_add(self, temp):
         self.temp_samples.append(temp)
@@ -136,26 +124,26 @@ class SENSOR:
             self.temp_samples = self.temp_samples[-config.temp_sens.len_array:]
         self.temp = int(sum(self.temp_samples) / len(self.temp_samples))
 
+    def read_once(self):
+        # Same SPI read as the recovered loop: CS low, 4 bytes, CS high.
+        data = bytearray(4)
+        self.cs.low()
+        self.spi.readinto(data)
+        self.cs.high()
+        temp = self.temp_c(data)
+        self.temp_add(temp)
+        return temp
+
     def _read(self):
         while True:
             try:
-                # print('SL: {}'.format(time()))
-                data = bytearray(4)
-                self.cs.low()
-                self.spi.readinto(data)
-                self.cs.high()
-                temp = self.temp_c(data)
-                self.temp_add(temp)
-                # print('SLEEP: {}'.format(config.temp_sens.sample_interval))
+                self.read_once()
                 sleep(config.temp_sens.sample_interval)
             except Exception as e:
                 print(e)
-            # finally:
-            #     print('EL: {}'.format(time()))
 
     def get_temp(self):
         print(self.temp)
         print(self.temp_samples)
         self.display.display_temp(self.temp)
         return self.temp
-
