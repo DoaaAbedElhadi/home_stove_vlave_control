@@ -110,5 +110,40 @@ class TempSensSourceTest(unittest.TestCase):
         self.assertEqual(DISPLAY.DIO_PIN[2], 'X10')
 
 
+class TempSensDisplayStartTest(unittest.TestCase):
+    def test_both_sensor_displays_show_start_value(self):
+        display_1 = FakeTempDisplay()
+        display_2 = FakeTempDisplay()
+        DISPLAY.DEVICES = {}
+        first = DISPLAY(1, display=display_1)
+        second = DISPLAY(2, display=display_2)
+        self.assertEqual(display_1.shown[-1], str(config.temp_sens.fault_data))
+        self.assertEqual(display_2.shown[-1], str(config.temp_sens.fault_data))
+        self.assertEqual(DISPLAY.START_VALUE, config.temp_sens.fault_data)
+        first.show_start_value()
+        second.show_start_value()
+        DISPLAY.show_start_values()
+        self.assertEqual(display_1.shown[-1], str(DISPLAY.START_VALUE))
+        self.assertEqual(display_2.shown[-1], str(DISPLAY.START_VALUE))
+
+    def test_leaving_two_sensor_mode_shows_start_value_not_dashes(self):
+        display_2 = FakeTempDisplay()
+        DISPLAY.DEVICES = {}
+        DISPLAY(2, display=display_2)
+        display_2.temperature(25)
+        DISPLAY.reset_display(2)
+        self.assertEqual(display_2.shown[-1], str(DISPLAY.START_VALUE))
+        self.assertNotEqual(display_2.shown[-1], config.temp_sens.fault_data_str)
+
+    def test_main_shows_both_sensor_displays_on_start(self):
+        path = os.path.join(CONTROLLER, 'main.py')
+        handle = open(path, 'r')
+        source = handle.read()
+        handle.close()
+        self.assertIn('DISPLAY.show_start_values()', source)
+        self.assertIn('self.temp_sensor_2.get_temp()', source)
+        self.assertNotIn('DISPLAY.reset_display(2)', source)
+
+
 if __name__ == '__main__':
     unittest.main()

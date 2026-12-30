@@ -47,6 +47,13 @@ class FaucetTravelTest(unittest.TestCase):
         self.assertEqual(fau.get_current_position(), 10)
         self.assertEqual(self.sleep.calls, [30])
 
+    def test_negative_target_clamps_to_zero(self):
+        fau = self.make_fau(close_on_start=False)
+        fau.current_position = 20
+        fau.positioning(-119.3182)
+        self.assertEqual(fau.get_current_position(), 0)
+        self.assertGreaterEqual(fau.get_current_position(), 0)
+
     def test_faucet_source_uses_two_travel_names(self):
         path = os.path.join(CONTROLLER, 'faucet.py')
         handle = open(path, 'r')
