@@ -7,6 +7,7 @@ This folder is the working code for the stove valve controller.
 ## Files
 
 - `tmp_set.py`: new set-temperature code. There was no old `tmp_set.py` to restore.
+- `max6675.py`: MAX6675 datasheet decode. Temperature bits, times 0.25. Open thermocouple (bit D2) is a fault. No old FACTOR/FIX correction.
 - `config.py`: recovered values, plus `open_travel_time` and `close_travel_time`.
 - `main.py`, `faucet.py`: working copies that use the two travel time names.
 - `relay.py`, `temp_sens.py`, `tm1637.py`: copies of the recovered modules.
@@ -16,6 +17,11 @@ This folder is the working code for the stove valve controller.
 - Plus button: `Y11` and `5V`
 - Minus button: `Y12` and `5V`
 - Display 3: clock `Y3`, data `Y4`
+
+## Pins for a later sensor read
+
+- Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Bus `SPI(1)`.
+- Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`. Bus `SPI(2)`.
 
 ## Set temperature
 

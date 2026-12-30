@@ -6,21 +6,34 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
-- Wrote new `controller/tmp_set.py`. There was no old `tmp_set.py` to restore.
-- Put the working code in `controller/`.
-- Left `recovered-pyboard/` unchanged.
-- Added `open_travel_time` and `close_travel_time`, both 105. Doaa said 105 was her real measurement.
-- Saved the last set point in `set_temp.txt`.
-- Added unit tests that run without the pyboard: `python3 scripts/run_unit_tests.py`.
-- Added the regression map in `regression/record.md`.
-- Kept `docs/sensor-check.md` from main. Recovered `temp_sens.py` stays unchanged. Live decode is MAX6675-style. The live bit math does not match the MAX6675 sheet. A new sensor module is still later work.
+- Added `controller/max6675.py`. It decodes a MAX6675 word the way the datasheet says: D14–D3, times 0.25. Open thermocouple is bit D2, and that is a fault.
+- Did not change `recovered-pyboard/temp_sens.py`.
+- Did not reuse the old FACTOR/FIX correction. Those numbers belong to the old decode. A later thermometer check can say if a correction is needed.
+- Added unit tests with known datasheet words, including 25.00 C (`0x0320`) and an open fault.
+- Kept `controller/tmp_set.py` and the other working controller files from the last merge.
+- Unit tests still run without the pyboard: `python3 scripts/run_unit_tests.py`.
+- The regression map is in `regression/record.md`.
 - Did not write to the physical pyboard. Did not run the valve.
+- The new module is not wired into `controller/temp_sens.py` yet. `controller/temp_sens.py` is still a copy of the recovered decode.
+
+## MAX6675 decode
+
+Datasheet: https://www.analog.com/media/en/technical-documentation/data-sheets/max6675.pdf
+
+- 16-bit word.
+- D14–D3: 12-bit temperature.
+- Each count is 0.25 C.
+- D2 high: open thermocouple. Treat as a fault.
+- Decode: `((word >> 3) & 0x0FFF) * 0.25`.
+- Example: word `0x0320` is 25.00 C.
+- Example: word `0x0004` is an open fault.
 
 ## Working code folder
 
 Use `controller/` for later board copies. Do not copy files from `recovered-pyboard/` except as a record of the old board.
 
 - `controller/tmp_set.py`: set temperature, buttons, display 3, save file
+- `controller/max6675.py`: MAX6675 datasheet decode
 - `controller/config.py`: recovered values, plus the two travel times
 - `controller/main.py`: recovered loop, using `open_travel_time`
 - `controller/faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`
@@ -109,6 +122,8 @@ Computer tests, no pyboard:
 python3 scripts/run_unit_tests.py
 ```
 
+That checks the datasheet words, including 25.00 C and an open fault. It also runs the set-temperature tests. It does not use the pyboard.
+
 The regression map is in `regression/record.md`.
 Sensor decode notes stay in `docs/sensor-check.md`. That live sensor check was not run in this step.
 
@@ -126,4 +141,5 @@ When a later session is allowed to copy files to the board:
 10. Power off and on. The last set temp should come back from `set_temp.txt`.
 11. Use room temperature, or cold or hot water that Doaa brings.
 12. Check the water temperature with another thermometer.
-13. Do not treat this as a working release until Doaa checks the buttons on the board.
+13. Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`.
+14. Do not treat this as a working release until Doaa checks the buttons on the board.
