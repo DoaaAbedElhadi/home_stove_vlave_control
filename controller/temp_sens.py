@@ -14,6 +14,7 @@
 # There is no blue display. One green and two red.
 # On start, both sensor displays show their start value.
 # Leaving 2-sensor mode keeps that start or current value. It does not leave ----.
+# Sensor displays stay steady. A refresh does not blank first.
 # Sensor SPI stays the same:
 #   Sensor 1: SPI(1), chip select from main.py (X5)
 #   Sensor 2: SPI(2), chip select from main.py (Y5)
@@ -49,6 +50,7 @@ class DISPLAY():
     DIO_PIN[1] = 'Y2'
     DIO_PIN[2] = 'X10'
     DEVICES = {}
+    WRAPPERS = {}
     ACTIVE_SENSORS = 1
     VAL1 = config.temp_sens.fault_data
     VAL2 = config.temp_sens.fault_data
@@ -71,23 +73,33 @@ class DISPLAY():
         else:
             self.display = display
         DISPLAY.DEVICES[self.sensor] = self.display
+        DISPLAY.WRAPPERS[self.sensor] = self
         DISPLAY.VAL = DISPLAY.START_VALUE
+        self._last_shown = None
         self.show_start_value()
 
     def show_start_value(self):
         # Same start value the recovered display init used: fault_data, -254.
-        self.display.show('')
+        # Write it once. Do not blank first, so the display does not flash.
         self.display.show(str(DISPLAY.START_VALUE))
+        self._last_shown = DISPLAY.START_VALUE
 
     def display_temp(self, temp):
-        self.display.show('')
+        # Keep the last value on. A blank before each refresh made the
+        # sensor displays blink for a very short time.
+        if temp == self._last_shown:
+            return
         self.display.temperature(temp)
+        self._last_shown = temp
 
     @staticmethod
     def reset_display(num):
         # Leaving 2-sensor mode shows the start value, not a leftover ----.
+        wrapper = DISPLAY.WRAPPERS.get(num)
+        if wrapper is not None:
+            wrapper.show_start_value()
+            return
         display = DISPLAY.DEVICES[num]
-        display.show('')
         display.show(str(DISPLAY.START_VALUE))
 
     @staticmethod

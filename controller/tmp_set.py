@@ -10,8 +10,10 @@
 # Set temp stays between 55 and 99.
 # Last set point is saved in set_temp.txt and read on start.
 # Hold a button to keep changing the set temperature.
+# Show the set temperature normally.
 # Above 99: blink HI 3 times, with 0.5 seconds between each blink, then show 99.
 # Below 55: blink LO 3 times, with 0.5 seconds between each blink, then show 55.
+# HI and LO blink only when a limit is hit. The set temperature stays on otherwise.
 
 from config import config
 
@@ -83,13 +85,19 @@ class SetTempControl:
         self._plus_last_step = None
         self._minus_last_step = None
         self._dirty = False
+        self._blinking = False
+        self._last_shown = None
         self.set_mode(mode, show=False)
         self.load()
 
     def set_mode(self, mode, show=True):
         # Mode digit is 1 for one sensor, 2 for two sensors.
-        self.mode = 2 if int(mode) == 2 else 1
-        if show:
+        new_mode = 2 if int(mode) == 2 else 1
+        changed = new_mode != self.mode
+        self.mode = new_mode
+        # Do not redraw when the mode did not change. That kept the
+        # green display flashing. Also do not redraw during a HI/LO blink.
+        if show and changed and not self._blinking:
             self.show_temp()
 
     def display_text(self, left):
@@ -117,8 +125,16 @@ class SetTempControl:
             handle.close()
         self._dirty = False
 
-    def show_temp(self):
-        self.display.show(self.display_text('{:2d}'.format(self.set_temp)))
+    def show_temp(self, force=False):
+        # Normal view: the set temperature. Skip a rewrite of the same text
+        # so the display stays steady.
+        if self._blinking and not force:
+            return
+        text = self.display_text('{:2d}'.format(self.set_temp))
+        if not force and text == self._last_shown:
+            return
+        self.display.show(text)
+        self._last_shown = text
 
     def blink(self, text):
         # Blink means show the text, then blank, this many times.
@@ -129,8 +145,19 @@ class SetTempControl:
             self.display.show(shown)
             self.sleep_fn(self.blink_delay)
             self.display.show('')
+            self._last_shown = ''
             self.sleep_fn(self.blink_delay)
             count += 1
+
+    def blink_limit(self, text):
+        # Show the set temperature, blink HI or LO, then return to the set temperature.
+        self.show_temp(force=True)
+        self._blinking = True
+        try:
+            self.blink(text)
+        finally:
+            self._blinking = False
+        self.show_temp(force=True)
 
     def load(self):
         text = self.read_saved_text().strip()
@@ -138,7 +165,7 @@ class SetTempControl:
             self.set_temp = self.default_temp
             self.save()
             self.blink('{:2d}'.format(self.set_temp))
-            self.show_temp()
+            self.show_temp(force=True)
             return
 
         try:
@@ -147,21 +174,19 @@ class SetTempControl:
             self.set_temp = self.default_temp
             self.save()
             self.blink('{:2d}'.format(self.set_temp))
-            self.show_temp()
+            self.show_temp(force=True)
             return
 
         if value > self.max_temp:
             self.set_temp = self.max_temp
             self.save()
-            self.blink('HI')
-            self.show_temp()
+            self.blink_limit('HI')
             return
 
         if value < self.min_temp:
             self.set_temp = self.min_temp
             self.save()
-            self.blink('LO')
-            self.show_temp()
+            self.blink_limit('LO')
             return
 
         self.set_temp = value
@@ -170,24 +195,26 @@ class SetTempControl:
     def change(self, delta, blink_limit=True, save=True):
         new_temp = self.set_temp + delta
         if new_temp > self.max_temp:
-            if blink_limit:
-                self.blink('HI')
             self.set_temp = self.max_temp
             if save:
                 self.save()
             else:
                 self._dirty = True
-            self.show_temp()
+            if blink_limit:
+                self.blink_limit('HI')
+            else:
+                self.show_temp()
             return self.set_temp
         if new_temp < self.min_temp:
-            if blink_limit:
-                self.blink('LO')
             self.set_temp = self.min_temp
             if save:
                 self.save()
             else:
                 self._dirty = True
-            self.show_temp()
+            if blink_limit:
+                self.blink_limit('LO')
+            else:
+                self.show_temp()
             return self.set_temp
         self.set_temp = new_temp
         if save:
@@ -216,6 +243,9 @@ class SetTempControl:
         minus_release = (not minus_down) and self._minus_was_down
         self._plus_was_down = plus_down
         self._minus_was_down = minus_down
+
+        if self._blinking:
+            return self.set_temp
 
         if plus_edge and minus_edge:
             return self.set_temp

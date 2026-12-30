@@ -186,7 +186,8 @@ class SetTempButtonTest(unittest.TestCase):
         self.sleep.calls = []
         self.assertEqual(self.tmp.control.change(1), 99)
         self.assertEqual(self.display.blink_texts(), ['HI 1', 'HI 1', 'HI 1'])
-        self.assertEqual(self.display.shown[:6], ['HI 1', '', 'HI 1', '', 'HI 1', ''])
+        self.assertEqual(self.display.shown[0], '99 1')
+        self.assertEqual(self.display.shown[1:7], ['HI 1', '', 'HI 1', '', 'HI 1', ''])
         self.assertEqual(self.sleep.calls, [0.5, 0.5, 0.5, 0.5, 0.5, 0.5])
         self.assertEqual(self.display.shown[-1], '99 1')
 
@@ -196,7 +197,8 @@ class SetTempButtonTest(unittest.TestCase):
         self.sleep.calls = []
         self.assertEqual(self.tmp.control.change(-1), 55)
         self.assertEqual(self.display.blink_texts(), ['LO 1', 'LO 1', 'LO 1'])
-        self.assertEqual(self.display.shown[:6], ['LO 1', '', 'LO 1', '', 'LO 1', ''])
+        self.assertEqual(self.display.shown[0], '55 1')
+        self.assertEqual(self.display.shown[1:7], ['LO 1', '', 'LO 1', '', 'LO 1', ''])
         self.assertEqual(self.sleep.calls, [0.5, 0.5, 0.5, 0.5, 0.5, 0.5])
         self.assertEqual(self.display.shown[-1], '55 1')
 
@@ -273,14 +275,44 @@ class SetTempDisplayTest(unittest.TestCase):
         self.assertEqual(self.display.blink_texts()[-3:], ['LO 2', 'LO 2', 'LO 2'])
         self.assertEqual(self.display.shown[-1], '55 2')
 
+    def test_limit_shows_set_temp_then_blinks_then_returns(self):
+        self.control.set_temp = 99
+        self.control.show_temp()
+        self.display.shown = []
+        self.control.change(1)
+        self.assertEqual(self.display.shown[0], '99 1')
+        self.assertEqual(self.display.blink_texts(), ['HI 1', 'HI 1', 'HI 1'])
+        self.assertEqual(self.display.shown[-1], '99 1')
+        hi_at = self.display.shown.index('HI 1')
+        self.assertGreater(hi_at, 0)
+        self.assertEqual(self.display.shown[hi_at - 1], '99 1')
+
+        self.control.set_temp = 55
+        self.control.show_temp()
+        self.display.shown = []
+        self.control.change(-1)
+        self.assertEqual(self.display.shown[0], '55 1')
+        self.assertEqual(self.display.blink_texts(), ['LO 1', 'LO 1', 'LO 1'])
+        self.assertEqual(self.display.shown[-1], '55 1')
+        lo_at = self.display.shown.index('LO 1')
+        self.assertGreater(lo_at, 0)
+        self.assertEqual(self.display.shown[lo_at - 1], '55 1')
+
+    def test_set_temp_stays_on_when_mode_does_not_change(self):
+        self.display.shown = []
+        self.control.set_mode(1)
+        self.control.show_temp()
+        self.assertEqual(self.display.shown, [])
+
     def test_main_updates_green_display_mode_from_x1(self):
         path = os.path.join(CONTROLLER, 'main.py')
         handle = open(path, 'r')
         source = handle.read()
         handle.close()
-        self.assertIn('self.tmp_set.set_mode(Main.MODE.value() + 1)', source)
+        self.assertIn('from mode_switch import ModeSwitch', source)
         self.assertIn('self.tmp_set.set_mode(DISPLAY.ACTIVE_SENSORS)', source)
         self.assertIn("Pin(Pin.board.X1, Pin.IN)", source)
+        self.assertNotIn('self.tmp_set.set_mode(Main.MODE.value() + 1)', source)
 
 
 if __name__ == '__main__':
