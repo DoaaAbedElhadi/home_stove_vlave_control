@@ -13,6 +13,7 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 - Saved the last set point in `set_temp.txt`.
 - Added unit tests that run without the pyboard: `python3 scripts/run_unit_tests.py`.
 - Added the regression map in `regression/record.md`.
+- Kept `docs/sensor-check.md` from main. Recovered `temp_sens.py` stays unchanged. Live decode is MAX6675-style. The live bit math does not match the MAX6675 sheet. A new sensor module is still later work.
 - Did not write to the physical pyboard. Did not run the valve.
 
 ## Working code folder
@@ -109,6 +110,7 @@ python3 scripts/run_unit_tests.py
 ```
 
 The regression map is in `regression/record.md`.
+Sensor decode notes stay in `docs/sensor-check.md`. That live sensor check was not run in this step.
 
 When a later session is allowed to copy files to the board:
 

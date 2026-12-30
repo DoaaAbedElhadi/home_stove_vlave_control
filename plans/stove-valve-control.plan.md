@@ -215,6 +215,8 @@ Doaa's terminal notes: 1 = N, 2 = L1, 3 = switched control. The official LR230(-
 - Record `MAX6675K`.
 - Doaa says the sensors are K type. That matches `MAX6675K` boards.
 - Recovered `temp_sens.py` still has a commented import of `adafruit_max31865`. That comment is in the recovered file. It is not the board name from Doaa's photo.
+- Live decode in recovered `temp_sens.py` is MAX6675-style, not MAX31865. The bit math still does not match the MAX6675 sheet. See `docs/sensor-check.md`.
+- A new module is needed later if the board must follow the MAX6675 sheet. Do not edit the recovered file.
 
 ## Sensor calibration
 
@@ -226,6 +228,7 @@ Doaa thinks the sensors may need calibration. That is a thought to check. It is 
 - Calibrating sensor 2 or the spare probe does not prove the same calibration is valid for installed sensor 1.
 - Each sensor and its board should be checked on its own.
 - Do not invent a calibration method as fact.
+- The MAX6675 sheet gives no user calibration method. The project check with another thermometer is in `docs/sensor-check.md`. That check was not run in this step.
 
 ## Set temperature and limits
 

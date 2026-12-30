@@ -2,7 +2,7 @@
 
 Recovered pyboard code and working controller code for the stove 3-way valve.
 
-Start with `HANDOFF.md`.
+Start with `HANDOFF.md`. Sensor decode and the calibration note are in `docs/sensor-check.md`.
 
 - Working code: `controller/`
 - Recovered board copy: `recovered-pyboard/`
