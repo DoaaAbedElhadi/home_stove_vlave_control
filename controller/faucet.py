@@ -2,6 +2,8 @@
 # Recovered copy stays in recovered-pyboard/faucet.py.
 # Open uses open_travel_time. Close uses close_travel_time.
 # Do not use one shared range.
+# Target position stays between 0 and open_travel_time.
+# Start still closes for close_travel_time.
 
 from config import config
 from time import sleep
@@ -52,13 +54,15 @@ class FAU():
         return position_delta * config.fau.close_travel_time / config.fau.open_travel_time
 
     def positioning(self, new_position):
+        # Keep the target between 0 and full travel. Closed is 0.
+        if new_position < 0:
+            new_position = 0
+        if new_position > config.fau.open_travel_time:
+            new_position = config.fau.open_travel_time
+
         if new_position > self.current_position:
-            if new_position > config.fau.open_travel_time:
-                new_position = config.fau.open_travel_time
             self.open(new_position - self.current_position)
         elif new_position < self.current_position:
-            if new_position < self.lower_position:
-                new_position = self.lower_position
             self.close(self._close_seconds(self.current_position - new_position))
 
         self.current_position = new_position
