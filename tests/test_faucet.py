@@ -42,9 +42,9 @@ class FaucetTravelTest(unittest.TestCase):
         fau = self.make_fau(close_on_start=False)
         fau.positioning(200)
         self.assertEqual(fau.get_current_position(), config.fau.open_travel_time)
-        # Full open is an end drive. It does not use a timed sleep.
-        self.assertEqual(self.sleep.calls, [])
-        self.assertTrue(self.relay_1.active)
+        # Full open uses the remaining travel, then both relays off.
+        self.assertEqual(self.sleep.calls, [config.fau.open_travel_time])
+        self.assertFalse(self.relay_1.active)
         self.assertFalse(self.relay_2.active)
 
     def test_close_move_uses_close_travel_time(self):
@@ -128,24 +128,24 @@ class FaucetEndDriveTest(unittest.TestCase):
         self.assertTrue(self.relay_2.active)
         self.assertEqual(fau.get_current_position(), 0)
 
-    def test_target_full_keeps_opening_without_sleep(self):
+    def test_target_full_opens_then_holds_with_both_relays_off(self):
         fau = self.make_fau()
         fau.positioning(config.fau.open_travel_time)
         self.assertEqual(fau.get_current_position(), config.fau.open_travel_time)
-        self.assertEqual(self.sleep.calls, [])
-        self.assertEqual(fau.end_drive, 'open')
-        self.assertTrue(self.relay_1.active)
+        self.assertEqual(self.sleep.calls, [config.fau.open_travel_time])
+        self.assertIsNone(fau.end_drive)
+        self.assertFalse(self.relay_1.active)
         self.assertFalse(self.relay_2.active)
 
-    def test_target_full_keeps_open_relays_on_across_calls(self):
+    def test_target_full_keeps_both_relays_off_across_calls(self):
         fau = self.make_fau()
         full = config.fau.open_travel_time
         fau.positioning(full)
+        self.clock.advance(config.fau.hold_seconds)
         fau.positioning(full)
         fau.positioning(full)
-        self.assertEqual(self.sleep.calls, [])
-        self.assertEqual(fau.end_drive, 'open')
-        self.assertTrue(self.relay_1.active)
+        self.assertIsNone(fau.end_drive)
+        self.assertFalse(self.relay_1.active)
         self.assertFalse(self.relay_2.active)
         self.assertEqual(fau.get_current_position(), full)
 
@@ -161,10 +161,11 @@ class FaucetEndDriveTest(unittest.TestCase):
         self.assertFalse(self.relay_2.active)
         self.clock.advance(config.fau.hold_seconds)
 
-    def test_middle_target_stops_endless_open_then_closes_with_timed_step(self):
+    def test_middle_target_from_full_open_closes_with_timed_step(self):
         fau = self.make_fau()
         full = config.fau.open_travel_time
         fau.positioning(full)
+        self.clock.advance(config.fau.hold_seconds)
         self.sleep.calls = []
         fau.positioning(80)
         self.assertIsNone(fau.end_drive)
@@ -174,31 +175,36 @@ class FaucetEndDriveTest(unittest.TestCase):
         self.assertFalse(self.relay_2.active)
         self.clock.advance(config.fau.hold_seconds)
 
-    def test_zero_to_full_switches_from_close_drive_to_open_drive(self):
+    def test_zero_to_full_stops_close_then_opens_then_holds_off(self):
         fau = self.make_fau()
         fau.positioning(0)
+        self.sleep.calls = []
         fau.positioning(config.fau.open_travel_time)
-        self.assertEqual(self.sleep.calls, [])
-        self.assertEqual(fau.end_drive, 'open')
-        self.assertTrue(self.relay_1.active)
+        self.assertEqual(self.sleep.calls, [config.fau.open_travel_time])
+        self.assertIsNone(fau.end_drive)
+        self.assertFalse(self.relay_1.active)
         self.assertFalse(self.relay_2.active)
+        self.assertEqual(fau.get_current_position(), config.fau.open_travel_time)
 
-    def test_full_to_zero_switches_from_open_drive_to_close_drive(self):
+    def test_full_to_zero_starts_close_with_both_relays_on(self):
         fau = self.make_fau()
         fau.positioning(config.fau.open_travel_time)
+        self.clock.advance(config.fau.hold_seconds)
+        self.sleep.calls = []
         fau.positioning(0)
         self.assertEqual(self.sleep.calls, [])
         self.assertEqual(fau.end_drive, 'close')
         self.assertTrue(self.relay_1.active)
         self.assertTrue(self.relay_2.active)
 
-    def test_end_drive_does_not_block_with_a_sleep_loop(self):
+    def test_close_end_drive_does_not_block_with_a_sleep_loop(self):
         path = os.path.join(CONTROLLER, 'faucet.py')
         handle = open(path, 'r')
         text = handle.read()
         handle.close()
         self.assertIn('end_drive', text)
         self.assertIn('no time limit', text)
+        self.assertIn('Valve 100%: both relays off.', text)
 
     def test_main_loop_reads_temperature_before_positioning(self):
         path = os.path.join(CONTROLLER, 'main.py')
@@ -240,6 +246,14 @@ class FaucetRelayHoldTest(unittest.TestCase):
         self.assertEqual(self.sleep.during, [(True, False)])
         self.assertEqual(self.sleep.calls, [40])
 
+    def test_full_open_uses_open_relays_then_both_off(self):
+        fau = self.make_fau()
+        fau.positioning(config.fau.open_travel_time)
+        self.assertEqual(self.sleep.during, [(True, False)])
+        self.assertFalse(self.relay_1.active)
+        self.assertFalse(self.relay_2.active)
+        self.assertEqual(fau.get_current_position(), config.fau.open_travel_time)
+
     def test_after_step_both_relays_off_to_hold(self):
         fau = self.make_fau()
         fau.positioning(40)
@@ -278,6 +292,8 @@ class FaucetRelayHoldTest(unittest.TestCase):
         self.assertIn('Close: both relays on.', text)
         self.assertIn('Open: one relay on and one relay off.', text)
         self.assertIn('Hold: both relays off.', text)
+        self.assertIn('Valve 0%: both relays on.', text)
+        self.assertIn('Valve 100%: both relays off.', text)
         self.assertIn('X12', text)
         self.assertIn('X11', text)
 

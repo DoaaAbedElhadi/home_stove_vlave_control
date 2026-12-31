@@ -4,9 +4,12 @@
 # Do not use one shared range.
 # Target position stays between 0 and open_travel_time.
 # Start still closes for close_travel_time.
+# Valve 0%: both relays on. A fully closed valve stays that way.
+# Valve 100%: both relays off. Do not leave the open drive on.
+# To reach 100%, open with one relay on and one off for the remaining
+# travel, then turn both relays off.
 # Target 0 keeps closing with no time limit until a new target is needed.
-# Target full travel keeps opening with no time limit until a new target is needed.
-# Those end drives do not sleep, so the main loop can still read temperature.
+# The close end drive does not sleep, so the main loop can still read temperature.
 # Middle positions use timed steps from the current position.
 # Relay states, both active-low on X12 and X11:
 # - Close: both relays on.
@@ -47,7 +50,8 @@ class FAU():
             self.clock_fn = wall_time
         else:
             self.clock_fn = lambda: 0
-        # None, 'close', or 'open'. End drives stay on across loops.
+        # None or 'close'. Close at 0% stays on across loops.
+        # Open is only used while a timed open step is running.
         self.end_drive = None
         # After a middle move, hold until this clock time. None means not holding.
         self.hold_until = None
@@ -121,13 +125,12 @@ class FAU():
         return position_delta * config.fau.close_travel_time / config.fau.open_travel_time
 
     def _leave_end_drive(self):
-        # After an end drive, the valve is treated as at that end.
+        # After a close end drive, the valve is treated as closed.
         if self.end_drive == 'close':
             self._stop_drive()
             self.current_position = 0
         elif self.end_drive == 'open':
             self._stop_drive()
-            self.current_position = config.fau.open_travel_time
 
     def positioning(self, new_position):
         # Keep the target between 0 and full travel. Closed is 0.
@@ -143,7 +146,8 @@ class FAU():
         if self._is_holding() and self.end_drive is None:
             return
 
-        # 0%: keep closing. No time limit. Do not block the main loop.
+        # 0%: both relays on. A fully closed valve stays that way.
+        # Keep closing. No time limit. Do not block the main loop.
         if new_position == 0:
             self.hold_until = None
             if self.end_drive != 'close':
@@ -156,20 +160,19 @@ class FAU():
             self.current_position = 0
             return
 
-        # 100%: keep opening. No time limit. Do not block the main loop.
+        # 100%: both relays off. Do not leave the open drive on.
         if new_position == full_travel:
-            self.hold_until = None
-            if self.end_drive != 'open':
-                if self.end_drive is not None:
-                    self._stop_drive()
-                self._start_open_drive()
+            self._leave_end_drive()
+            if self.current_position < full_travel:
+                remain = full_travel - self.current_position
+                self.open(remain)
             else:
-                # Keep the open relays on across loops.
-                self._start_open_drive()
+                # Already fully open. Hold with both relays off.
+                self._stop_drive()
             self.current_position = full_travel
             return
 
-        # Middle target. Stop any endless end drive, then use a timed step.
+        # Middle target. Stop a close end drive, then use a timed step.
         self._leave_end_drive()
 
         if new_position > self.current_position:

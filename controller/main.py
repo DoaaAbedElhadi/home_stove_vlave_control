@@ -1,7 +1,7 @@
 # Working controller main loop.
 # Recovered copy stays in recovered-pyboard/main.py.
 # Valve travel uses open_travel_time and close_travel_time.
-# Target 0 or full travel keeps the close or open drive on across loops.
+# Target 0 keeps both relays on. Target full travel holds with both relays off.
 # Middle positions use timed steps, then both relays off to hold.
 # After a middle hold, wait a few seconds before the next position change.
 # The timed valve rule uses the set temperature and the lower limit.
