@@ -26,6 +26,10 @@ Pins stay the same:
 
 How to test: `python3 scripts/run_unit_tests.py`. After the board copy, reset, wait for the start close, then watch serial `SHOW` lines and the middle and bottom displays. A new whole degree should show in about 0.25 s to 1 s, not after a long average. This is not a calibration.
 
+Board copy on 2026-12-31 after merge `9f887aa81b8089fb36c8586bc31411aa50b432cd`. Backup: `/Users/tahamassalha/stove_valve/recovered-pyboard/before-fast-temp-copy/`. Copied `controller/temp_sens.py` SHA-256 `526450fc1d13b6b3420f50a80a7b1ecbeca5e00a9754ee4568b31fc01fdea2a3` and `controller/config.py` SHA-256 `7616147d60ad37582cf41d8c22960f7fd898c73ed81a0efae625f4023c2d7f57`. Soft reboot 09:23:48 IST. Start close ended 09:25:34 IST. `main.py` was left running.
+
+Live measure 09:25:54 to 09:26:53 IST: `SHOW` lines changed as soon as the latest whole degree changed. The shortest gap between two display updates was 0.257 s. The median gap was 0.258 s. No gap was under 0.22 s. Sensor 1 moved between 19 and 20. Sensor 2 moved between 18 and 19. No traceback after the reboot. This is not a calibration.
+
 Earlier conversion-wait notes stay below.
 
 Sensor 1 and sensor 2 could stay at one value while `c_sens` changed. The sample arrays stayed 30 copies of that same value.
@@ -227,7 +231,7 @@ Still in `recovered-pyboard/`:
 
 ## How to test
 
-The faster latest-sample display is ready for the board copy. Do not run the valve for this check. Do not ask Doaa to change the water until the new code is on the board and the update time is measured.
+The faster latest-sample display is on the board. Do not run the valve for this check. After this copy, Doaa can watch the middle and bottom displays. A new whole degree should show in about 0.25 s, not after a long wait.
 
 Computer tests, no pyboard:
 
