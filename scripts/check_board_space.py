@@ -13,7 +13,9 @@ SCRIPTS = os.path.join(ROOT, 'scripts')
 if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
 
-BOARD = os.environ.get('PYBOARD_VOLUME', '/Volumes/PYBOARD')
+from board_volume import board_volume
+
+BOARD = board_volume()
 PORT = os.environ.get('PYBOARD_SERIAL', '/dev/cu.usbmodem5375395B57312')
 
 

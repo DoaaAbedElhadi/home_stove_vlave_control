@@ -7,11 +7,17 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, 'scripts')
+CONTROLLER = os.path.join(ROOT, 'controller')
 if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
+if CONTROLLER not in sys.path:
+    sys.path.insert(0, CONTROLLER)
 
+import board_volume
 import check_board_space as space_script
 import read_board_log as log_script
+from log import COMPRESS_MARK
+from log import pack_log
 
 
 class CheckBoardSpaceTest(unittest.TestCase):
@@ -55,6 +61,24 @@ class CheckBoardSpaceTest(unittest.TestCase):
         folder = tempfile.mkdtemp()
         with self.assertRaises(SystemExit):
             log_script.read_board_log(folder)
+
+    def test_read_board_log_unpacks_a_compressed_log(self):
+        folder = tempfile.mkdtemp()
+        text = 't=1 set=61 why=boot\n' * 30
+        packed = pack_log(text)
+        handle = open(os.path.join(folder, 'log.txt'), 'wb')
+        handle.write(packed)
+        handle.close()
+        self.assertEqual(log_script.read_board_log(folder), text)
+        if packed.startswith(COMPRESS_MARK):
+            self.assertLess(len(packed), len(text.encode('utf-8')))
+
+    def test_board_volume_helper_names_both_drive_names(self):
+        path = os.path.join(SCRIPTS, 'board_volume.py')
+        text = open(path).read()
+        self.assertIn('/Volumes/PYBOARD', text)
+        self.assertIn('/Volumes/PYBFLASH', text)
+        self.assertTrue(callable(board_volume.board_volume))
 
 
 if __name__ == '__main__':

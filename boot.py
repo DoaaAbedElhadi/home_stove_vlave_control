@@ -16,6 +16,22 @@
 
 import pyb
 
+# A cut main.py often ends on a flash block. The full file ends with this mark.
+# This check cannot stop a parse error, but it prints a clear line first.
+def main_py_complete():
+    try:
+        handle = open('main.py', 'r')
+    except OSError:
+        return False
+    try:
+        text = handle.read()
+    finally:
+        handle.close()
+    return text.rstrip().endswith('# MAIN_FILE_END')
+
+if not main_py_complete():
+    print('BOOT: main.py cut')
+
 # Default script after boot.py. If this is not called, main.py still runs.
 pyb.main('main.py')
 

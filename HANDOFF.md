@@ -12,25 +12,43 @@ This step measured free space, added `log.txt`, and kept the board clean.
 
 Last check, before this step: `boot.py` was OK. `main.py` had been truncated to 5120 bytes and was restored. The exact cause of that cut was not proven.
 
+Why `main.py` can look cut after a power disconnect:
+
+- The controller does not write `main.py`. It writes `set_temp.txt` and `log.txt`.
+- Flash stores files in 512-byte blocks. 5120 is exactly 10 of those blocks.
+- A short file on that boundary is a flash or USB-drive write that did not finish. A Python crash does not cut a file that way.
+- The same kind of short file also showed up when the board wrote flash while the USB drive was mounted.
+- The exact event that cut `main.py` after the lamp power cycle is still not proven. This step did not start a long debug of that cut.
+
+What now helps prevent a cut file, or a log that fills the board:
+
+- The log stays on the board only. Cap 4096 bytes. Keep 8192 free bytes. Skip a write if flash is low.
+- Save only new log lines and errors. Drop old lines.
+- Compress the stored log only when that saves space. This firmware can unpack zlib. It cannot compress, so the log stays text.
+- Do not write the log while USB is connected.
+- `boot.py` prints `BOOT: main.py cut` if `main.py` is missing the end mark `# MAIN_FILE_END`.
+- After a power cycle, run `python3 scripts/check_board_files.py`. If a file is short, back up, then copy.
+
 What changed:
 
 - Free space is measured with `python3 scripts/check_board_space.py LOG_PATH`.
 - New module `controller/log.py`. The live log is `/flash/log.txt` on the pyboard flash.
 - The live test runs without the Mac. The live log is not written on the iMac.
 - The log keeps set temperature, both sensors, target, relay 1, relay 2, and a short reason.
-- Reasons: `boot`, `change`, `interval`, `file`.
+- Reasons: `boot`, `change`, `interval`, `file`, `error`.
 - On start, the log writes `boot.py` and `main.py` sizes. A file check matters then.
 - The log writes only when a value changes, or every 60 s. It does not write every loop.
 - `log.txt` is capped at 4096 bytes. Oldest lines are dropped when it is full.
 - Copy keeps `log.txt`. Copy still keeps `set_temp.txt` and `boot.py`.
-- Read the log later with `python3 scripts/read_board_log.py`. Or open `log.txt` on the `PYBOARD` drive.
+- The USB drive name can be `PYBOARD` or `PYBFLASH`.
+- Read the log later with `python3 scripts/read_board_log.py`. Or open `log.txt` on the board drive.
 
 How Doaa reads the log later:
 
 1. Take the board off the heating system.
-2. Plug USB into the iMac. Wait for the `PYBOARD` drive.
+2. Plug USB into the iMac. Wait for the `PYBOARD` or `PYBFLASH` drive.
 3. Open `log.txt` on that drive. Or run `python3 scripts/read_board_log.py`.
-4. Eject the `PYBOARD` drive before unplugging USB.
+4. Eject the board drive before unplugging USB.
 
 Pins stay the same:
 
@@ -42,7 +60,7 @@ Pins stay the same:
 - Mode: `X1`.
 - Plus button: `Y12` and `5V`. Minus button: `Y11` and `5V`.
 
-How to test: `python3 scripts/run_unit_tests.py`. Measure space with `python3 scripts/check_board_space.py LOG_PATH`. After a board copy, run `python3 scripts/check_board_files.py LOG_PATH` and `python3 scripts/check_board_limits.py LOG_PATH`. `main.py` should print `SET` and sensor lines. Then run `python3 scripts/read_board_log.py`. `log.txt` should show set, both sensors, target, relay states, and `why=`. After a live run, bring the board back, plug USB, and read `log.txt`. Eject the `PYBOARD` drive before unplugging USB. Do not keep USB and the external supply connected together. This is not a calibration.
+How to test: `python3 scripts/run_unit_tests.py`. Measure space with `python3 scripts/check_board_space.py LOG_PATH`. After a board copy, run `python3 scripts/check_board_files.py LOG_PATH` and `python3 scripts/check_board_limits.py LOG_PATH`. `main.py` should print `SET` and sensor lines. Then run `python3 scripts/read_board_log.py`. `log.txt` should show set, both sensors, target, relay states, and `why=`. After a live run, bring the board back, plug USB, and read `log.txt`. Eject the board drive before unplugging USB. Do not keep USB and the external supply connected together. This is not a calibration.
 
 Earlier current-status notes stay below.
 

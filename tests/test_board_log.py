@@ -16,7 +16,9 @@ if TESTS not in sys.path:
 from fakes import FakeClock
 from log import BoardLog
 from log import board_log_path
+from log import pack_log
 from log import trim_text
+from log import unpack_log
 from config import config
 
 
@@ -33,14 +35,18 @@ class BoardLogTest(unittest.TestCase):
             ),
             clock_fn=self.clock,
             usb_fn=lambda: False,
+            free_fn=lambda: None,
         )
 
     def read_log(self, board_log):
-        handle = open(board_log.path, 'r')
+        handle = open(board_log.path, 'rb')
         try:
-            return handle.read()
+            return unpack_log(handle.read())
         finally:
             handle.close()
+
+    def stored_size(self, board_log):
+        return os.path.getsize(board_log.path)
 
     def test_first_write_is_boot_and_has_needed_values(self):
         board_log = self.make_log()
@@ -98,8 +104,10 @@ class BoardLogTest(unittest.TestCase):
             self.clock.advance(1)
             count += 1
         text = self.read_log(board_log)
+        self.assertLessEqual(self.stored_size(board_log), 120)
         self.assertLessEqual(len(text), 120)
         self.assertIn('why=', text)
+        self.assertNotIn('s1=20 ', text)
 
     def test_trim_keeps_newest_lines(self):
         text = 'old line\nnew line\n'
@@ -128,6 +136,9 @@ class BoardLogTest(unittest.TestCase):
         self.assertIn('Do not write flash while USB is connected', text)
         self.assertIn('/flash/log.txt', text)
         self.assertIn('Do not write the live log on the iMac', text)
+        self.assertIn('Save only new log lines and errors', text)
+        self.assertIn('Compress the stored log only when that saves space', text)
+        self.assertIn('Keep a free-space reserve', text)
 
     def test_default_log_path_stays_off_the_imac_live_run(self):
         path = board_log_path()
@@ -146,6 +157,55 @@ class BoardLogTest(unittest.TestCase):
         self.assertFalse(board_log.write_file_sizes())
         self.assertFalse(board_log.maybe_write(61, 24, 21, 0, True, True))
         self.assertFalse(os.path.exists(path))
+
+    def test_error_line_is_saved(self):
+        board_log = self.make_log()
+        self.assertTrue(board_log.write_error('sensor fail'))
+        text = self.read_log(board_log)
+        self.assertIn('err=sensor fail', text)
+        self.assertIn('why=error', text)
+
+    def test_low_flash_skips_the_write(self):
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, 'log.txt')
+        board_log = BoardLog(
+            path=path,
+            clock_fn=FakeClock(100),
+            usb_fn=lambda: False,
+            reserve_bytes=8192,
+            free_fn=lambda: 100,
+        )
+        self.assertFalse(board_log.maybe_write(61, 24, 21, 0, True, True))
+        self.assertFalse(os.path.exists(path))
+
+    def test_compress_is_used_only_when_smaller(self):
+        short = 'a\n'
+        packed_short = pack_log(short)
+        self.assertEqual(unpack_log(packed_short), short)
+        long_text = ('t=1 set=61 s1=24 s2=21 tgt=0 r1=on r2=on why=interval\n' * 40)
+        packed_long = pack_log(long_text)
+        self.assertEqual(unpack_log(packed_long), long_text)
+        self.assertLessEqual(len(packed_long), len(long_text.encode('utf-8')))
+
+    def test_cut_main_file_is_not_complete(self):
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, 'main.py')
+        full = open(os.path.join(CONTROLLER, 'main.py'), 'r').read()
+        handle = open(path, 'w')
+        handle.write(full[:5120])
+        handle.close()
+        cut = open(path).read()
+        self.assertFalse(cut.rstrip().endswith('# MAIN_FILE_END'))
+        full_text = open(os.path.join(CONTROLLER, 'main.py')).read()
+        self.assertTrue(full_text.rstrip().endswith('# MAIN_FILE_END'))
+
+    def test_boot_prints_when_main_is_cut(self):
+        text = open(os.path.join(ROOT, 'boot.py')).read()
+        self.assertIn('BOOT: main.py cut', text)
+        self.assertIn('# MAIN_FILE_END', text)
+        main_text = open(os.path.join(CONTROLLER, 'main.py')).read()
+        self.assertTrue(main_text.rstrip().endswith('# MAIN_FILE_END'))
+        self.assertIn('self.log.write_error(', main_text)
 
 
 if __name__ == '__main__':

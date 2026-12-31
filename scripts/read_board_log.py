@@ -1,12 +1,25 @@
 #!/usr/bin/env python3
 # Fixed script: print log.txt from the pyboard USB drive.
 # Does not write board files. Does not reboot.
+# Does not keep a live copy of the log on the iMac.
 # Use this after Doaa brings the board back and plugs in USB.
+# If the board stored a compressed log, unpack it for reading.
 
 import os
 import sys
 
-BOARD = os.environ.get('PYBOARD_VOLUME', '/Volumes/PYBOARD')
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.join(ROOT, 'scripts')
+CONTROLLER = os.path.join(ROOT, 'controller')
+if SCRIPTS not in sys.path:
+    sys.path.insert(0, SCRIPTS)
+if CONTROLLER not in sys.path:
+    sys.path.insert(0, CONTROLLER)
+
+from board_volume import board_volume
+from log import unpack_log
+
+BOARD = board_volume()
 LOG_NAME = 'log.txt'
 
 
@@ -18,14 +31,16 @@ def read_board_log(board=None):
     path = os.path.join(board, LOG_NAME)
     if not os.path.isfile(path):
         raise SystemExit('log.txt is missing on the board')
-    handle = open(path, 'r')
+    handle = open(path, 'rb')
     try:
-        return handle.read()
+        data = handle.read()
     finally:
         handle.close()
+    return unpack_log(data)
 
 
 def save_board_log(out_path, board=None):
+    # OUT_PATH is only for a later read on the iMac. The live log stays on the board.
     text = read_board_log(board)
     sys.stdout.write(text)
     if text and not text.endswith('\n'):

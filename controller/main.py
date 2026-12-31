@@ -25,9 +25,26 @@ from faucet import FAU
 from valve_rule import target_position
 from mode_switch import ModeSwitch
 from log import BoardLog
+from log import flash_path
 
 # Bench test only. Missing file means use the real sensors.
 SIM_TEMP_FILE = 'sim_temp.txt'
+
+
+def main_file_is_complete(path=None):
+    # A cut main.py often ends before main.run(). Check the start of this file
+    # so a short file can still stop before it runs a half controller.
+    if path is None:
+        path = flash_path('main.py')
+    try:
+        handle = open(path, 'r')
+    except OSError:
+        return False
+    try:
+        text = handle.read()
+    finally:
+        handle.close()
+    return text.rstrip().endswith('# MAIN_FILE_END')
 
 
 def read_sim_temp(path=None):
@@ -153,59 +170,64 @@ class Main():
         # File sizes matter after a power cycle. A later file check can compare them.
         self.log.write_file_sizes()
         while True:
+            try:
+                active_sensors = self._read_mode()
+                self._apply_mode(active_sensors)
+                # mode 0 means one sensor. mode 1 means two sensors.
+                mode = 1 if active_sensors == 2 else 0
+                print('MODE: {} => Active sensors: {}'.format(mode, DISPLAY.ACTIVE_SENSORS))
 
-            active_sensors = self._read_mode()
-            self._apply_mode(active_sensors)
-            # mode 0 means one sensor. mode 1 means two sensors.
-            mode = 1 if active_sensors == 2 else 0
-            print('MODE: {} => Active sensors: {}'.format(mode, DISPLAY.ACTIVE_SENSORS))
+                current_tmp_1 = self.temp_sensor_1.get_temp()
+                print('MAIN: SENSE 1: {}'.format(current_tmp_1))
+                # Always show sensor 2, so both sensor displays keep a start or current value.
+                current_tmp_2 = self.temp_sensor_2.get_temp()
+                print('MAIN: SENSE 2: {}'.format(current_tmp_2))
+                # Real sensors stay the normal path. A bench test can force a fake read.
+                bench = self._bench_step()
+                if bench is not None:
+                    current_tmp_1 = bench[0]
+                    current_tmp_2 = bench[0]
+                    print('SIM: {}'.format(bench[0]))
+                    if bench[1] is not None:
+                        self.tmp_set.control.set_temp = bench[1]
+                        self.tmp_set.control.show_temp()
+                if mode:
+                    self.sens2_initialized = True
+                elif self.sens2_initialized:
+                    print('leave mode 2, keep sensor 2 display value')
+                    self.sens2_initialized = False
+                print('')
 
-            current_tmp_1 = self.temp_sensor_1.get_temp()
-            print('MAIN: SENSE 1: {}'.format(current_tmp_1))
-            # Always show sensor 2, so both sensor displays keep a start or current value.
-            current_tmp_2 = self.temp_sensor_2.get_temp()
-            print('MAIN: SENSE 2: {}'.format(current_tmp_2))
-            # Real sensors stay the normal path. A bench test can force a fake read.
-            bench = self._bench_step()
-            if bench is not None:
-                current_tmp_1 = bench[0]
-                current_tmp_2 = bench[0]
-                print('SIM: {}'.format(bench[0]))
-                if bench[1] is not None:
-                    self.tmp_set.control.set_temp = bench[1]
+                usr_tmp = self.tmp_set.get_temp()
+                # get_temp can reload set_temp.txt. The bench sequence set point must win.
+                if bench is not None and bench[1] is not None:
+                    usr_tmp = bench[1]
+                    self.tmp_set.control.set_temp = usr_tmp
                     self.tmp_set.control.show_temp()
-            if mode:
-                self.sens2_initialized = True
-            elif self.sens2_initialized:
-                print('leave mode 2, keep sensor 2 display value')
-                self.sens2_initialized = False
-            print('')
-
-            usr_tmp = self.tmp_set.get_temp()
-            # get_temp can reload set_temp.txt. The bench sequence set point must win.
-            if bench is not None and bench[1] is not None:
-                usr_tmp = bench[1]
-                self.tmp_set.control.set_temp = usr_tmp
-                self.tmp_set.control.show_temp()
-            print('SET: {}'.format(usr_tmp))
-            new_position = self.calc(
-                usr_tmp,
-                current_tmp_1,
-                current_tmp_2,
-                two_sensor_mode=bool(mode),
-            )
-            print('[MAIN]:NEW=>{}'.format(new_position))
-            self.fau.positioning(new_position)
-            relay_1_on, relay_2_on = self.fau.relay_states()
-            self.log.maybe_write(
-                usr_tmp,
-                current_tmp_1,
-                current_tmp_2,
-                new_position,
-                relay_1_on,
-                relay_2_on,
-            )
-            self._advance_bench(new_position)
+                print('SET: {}'.format(usr_tmp))
+                new_position = self.calc(
+                    usr_tmp,
+                    current_tmp_1,
+                    current_tmp_2,
+                    two_sensor_mode=bool(mode),
+                )
+                print('[MAIN]:NEW=>{}'.format(new_position))
+                self.fau.positioning(new_position)
+                relay_1_on, relay_2_on = self.fau.relay_states()
+                self.log.maybe_write(
+                    usr_tmp,
+                    current_tmp_1,
+                    current_tmp_2,
+                    new_position,
+                    relay_1_on,
+                    relay_2_on,
+                )
+                self._advance_bench(new_position)
+            except KeyboardInterrupt:
+                raise
+            except Exception as err:
+                print('MAIN: error {}'.format(err))
+                self.log.write_error(err)
             sleep(config.main.loop_delay)
 
     def calc(self, usr_tmp, current_tmp_1, current_tmp_2=None, two_sensor_mode=False):
@@ -222,5 +244,9 @@ class Main():
 
 # Do not start the loop when tests import this file.
 if __name__ == '__main__':
-    main = Main()
-    main.run()
+    if not main_file_is_complete():
+        print('MAIN: file cut')
+    else:
+        main = Main()
+        main.run()
+# MAIN_FILE_END

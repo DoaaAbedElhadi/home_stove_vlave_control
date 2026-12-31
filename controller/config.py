@@ -77,5 +77,7 @@ config.log['file'] = 'log.txt'
 config.log['flash_dir'] = '/flash'
 # Cap so the small flash does not fill. 4096 bytes is 8 FAT clusters.
 config.log['max_bytes'] = 4096
+# Keep this many free bytes. A full flash can cut files short.
+config.log['reserve_bytes'] = 8192
 # Slow interval. Do not write every 1 s loop.
 config.log['interval_s'] = 60

@@ -16,7 +16,13 @@ import os
 import shutil
 import sys
 
-BOARD = os.environ.get('PYBOARD_VOLUME', '/Volumes/PYBOARD')
+SCRIPTS = os.path.dirname(os.path.abspath(__file__))
+if SCRIPTS not in sys.path:
+    sys.path.insert(0, SCRIPTS)
+
+from board_volume import board_volume
+
+BOARD = board_volume()
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTROLLER = os.path.join(ROOT, 'controller')
 BOOT = os.path.join(ROOT, 'boot.py')

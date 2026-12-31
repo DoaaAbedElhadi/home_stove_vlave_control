@@ -2,9 +2,13 @@
 # File: /flash/log.txt on the pyboard.
 # Live runs have no Mac. Write the log on pyboard flash only.
 # Do not write the live log on the iMac.
+# Save only new log lines and errors.
 # Write when a value changes, or every interval_s seconds.
 # Do not write every main loop. That would fill the small flash.
 # Cap the file at max_bytes. Drop the oldest lines when it is full.
+# Keep a free-space reserve so the log cannot fill the flash.
+# Compress the stored log only when that saves space.
+# This pyboard firmware can unpack zlib. It cannot compress.
 # On start, log boot.py and main.py sizes. A file check matters then.
 # Do not write flash while USB is connected. The USB drive and the
 # board must not write the filesystem at the same time.
@@ -20,6 +24,9 @@ try:
     import os
 except ImportError:
     os = None
+
+# Marks a compressed log. Plain text logs do not start with this.
+COMPRESS_MARK = b'ZL1\n'
 
 
 def usb_host_connected():
@@ -84,6 +91,100 @@ def on_off(flag):
     return 'off'
 
 
+def to_bytes(text):
+    if isinstance(text, bytes):
+        return text
+    return text.encode('utf-8')
+
+
+def to_text(data):
+    if isinstance(data, str):
+        return data
+    try:
+        return data.decode('utf-8')
+    except Exception:
+        return ''
+
+
+def compress_bytes(data):
+    # Return compressed bytes, or None when this firmware cannot compress.
+    raw = to_bytes(data)
+    try:
+        import zlib
+        packed = zlib.compress(raw)
+        if packed:
+            return packed
+    except Exception:
+        pass
+    try:
+        import deflate
+    except ImportError:
+        return None
+    try:
+        from io import BytesIO
+        out = BytesIO()
+        stream = deflate.DeflateIO(out, deflate.ZLIB)
+        stream.write(raw)
+        stream.close()
+        packed = out.getvalue()
+        if packed:
+            return packed
+    except Exception:
+        return None
+    return None
+
+
+def decompress_bytes(data):
+    # Unpack a zlib stream. uzlib and zlib can both decompress on this board.
+    try:
+        import zlib
+        return zlib.decompress(data)
+    except Exception:
+        pass
+    try:
+        import uzlib
+        return uzlib.decompress(data)
+    except Exception:
+        return None
+
+
+def pack_log(text):
+    # Keep plain text unless compression makes a smaller file.
+    raw = to_bytes(text)
+    packed = compress_bytes(raw)
+    if packed is None:
+        return raw
+    stored = COMPRESS_MARK + packed
+    if len(stored) < len(raw):
+        return stored
+    return raw
+
+
+def unpack_log(data):
+    # Read plain text, or unpack a compressed log.
+    if not data:
+        return ''
+    raw = to_bytes(data)
+    if raw.startswith(COMPRESS_MARK):
+        plain = decompress_bytes(raw[len(COMPRESS_MARK):])
+        if plain is None:
+            return ''
+        return to_text(plain)
+    return to_text(raw)
+
+
+def flash_free_bytes():
+    # Free bytes on pyboard flash. None when this is a computer test.
+    if os is None:
+        return None
+    try:
+        info = os.statvfs(config.log.flash_dir)
+    except (OSError, AttributeError):
+        return None
+    block = info[1] or info[0]
+    return info[3] * block
+
+
 class BoardLog():
 
     def __init__(
@@ -93,6 +194,8 @@ class BoardLog():
         interval_s=None,
         clock_fn=None,
         usb_fn=None,
+        reserve_bytes=None,
+        free_fn=None,
     ):
         self.path = board_log_path() if path is None else path
         self.max_bytes = config.log.max_bytes if max_bytes is None else max_bytes
@@ -106,6 +209,10 @@ class BoardLog():
         else:
             self.clock_fn = lambda: 0
         self.usb_fn = usb_host_connected if usb_fn is None else usb_fn
+        self.reserve_bytes = (
+            config.log.reserve_bytes if reserve_bytes is None else reserve_bytes
+        )
+        self.free_fn = flash_free_bytes if free_fn is None else free_fn
         self.last_values = None
         self.last_write_at = None
 
@@ -149,32 +256,86 @@ class BoardLog():
             reason,
         )
 
-    def read_text(self):
+    def read_bytes(self):
         try:
-            handle = open(self.path, 'r')
+            handle = open(self.path, 'rb')
         except OSError:
-            return ''
+            return b''
         try:
             return handle.read()
         finally:
             handle.close()
 
-    def write_text(self, text):
-        handle = open(self.path, 'w')
+    def read_text(self):
+        return unpack_log(self.read_bytes())
+
+    def sync_flash(self):
+        if os is None:
+            return
         try:
-            handle.write(text)
+            os.sync()
+        except (AttributeError, OSError):
+            pass
+
+    def write_bytes(self, data):
+        handle = open(self.path, 'wb')
+        try:
+            handle.write(data)
         finally:
             handle.close()
-        if os is not None:
-            try:
-                os.sync()
-            except (AttributeError, OSError):
-                pass
+        self.sync_flash()
 
-    def append_line(self, line):
-        text = trim_text(self.read_text() + line, self.max_bytes)
+    def write_text(self, text):
+        self.write_bytes(pack_log(text))
+
+    def space_ok(self, extra_bytes):
+        # Skip a write when flash is too full. The log must not crash the board.
+        free = self.free_fn()
+        if free is None:
+            return True
+        return free >= (self.reserve_bytes + extra_bytes)
+
+    def stored_size(self):
+        size = file_size(self.path)
+        if size < 0:
+            return 0
+        return size
+
+    def enforce_cap(self):
+        # Drop old lines when the stored file is over the cap.
+        data = self.read_bytes()
+        text = unpack_log(data)
+        if len(data) <= self.max_bytes and len(text) <= self.max_bytes:
+            packed = pack_log(text)
+            if packed != data and len(packed) < len(data):
+                self.write_bytes(packed)
+            return text
+        text = trim_text(text, self.max_bytes)
         self.write_text(text)
         return text
+
+    def append_line(self, line):
+        # Save only the new line. Rewrite the file only to drop old lines
+        # or to store a smaller compressed copy.
+        extra = len(line)
+        if not self.space_ok(extra):
+            self.enforce_cap()
+            if not self.space_ok(extra):
+                print('LOG: flash low')
+                return False
+        data = self.read_bytes()
+        if data.startswith(COMPRESS_MARK):
+            text = trim_text(unpack_log(data) + line, self.max_bytes)
+            self.write_text(text)
+            return True
+        handle = open(self.path, 'ab')
+        try:
+            handle.write(to_bytes(line))
+        finally:
+            handle.close()
+        self.sync_flash()
+        self.enforce_cap()
+        return True
 
     def write_file_sizes(self):
         # A later file check can compare these sizes after a power cycle.
@@ -187,11 +348,24 @@ class BoardLog():
             file_size(flash_path('main.py')),
         )
         try:
-            self.append_line(line)
+            return self.append_line(line)
         except OSError:
             print('LOG: write fail')
             return False
-        return True
+
+    def write_error(self, message):
+        # Save one short error line. Do not write every loop.
+        if self.usb_fn():
+            return False
+        text = str(message).replace('\n', ' ')
+        if len(text) > 80:
+            text = text[:80]
+        line = 't={} err={} why=error\n'.format(int(self.now()), text)
+        try:
+            return self.append_line(line)
+        except OSError:
+            print('LOG: write fail')
+            return False
 
     def maybe_write(
         self,
@@ -215,9 +389,11 @@ class BoardLog():
             return False
         line = self.format_line(now, values, reason)
         try:
-            self.append_line(line)
+            wrote = self.append_line(line)
         except OSError:
             print('LOG: write fail')
+            return False
+        if not wrote:
             return False
         self.last_values = values
         self.last_write_at = now
