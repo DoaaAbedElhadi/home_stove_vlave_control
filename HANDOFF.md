@@ -27,6 +27,8 @@ Pins stay the same:
 
 How to test: `python3 scripts/run_unit_tests.py`. After the board copy, reset, wait for the start close, then watch serial. Sensor values should be able to change. This is not a calibration.
 
+Board copy after merge `6192389`: `controller/temp_sens.py` is on the pyboard. Backup is in `recovered-pyboard/before-sensor-freeze-copy/` on the iMac. After reset, start printed sensor 1 = 20 and sensor 2 = 18. A 30 s watch stayed at 20 and 18. `main.py` was left running.
+
 Earlier readings stay as earlier records. `c_sens` 13.8, sensor 1 17, sensor 2 16. Cold-water check: other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15.
 
 ## Display colors and pins
@@ -192,7 +194,7 @@ Still in `recovered-pyboard/`:
 
 ## How to test
 
-Do not write these files to the board in this step. Do not run the valve.
+The freeze fix is on the board. Do not run the valve for this check.
 
 Computer tests, no pyboard:
 
