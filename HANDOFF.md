@@ -19,7 +19,7 @@ It does not copy `recovered-pyboard/`.
 
 A first clean copy filled the flash. `temp_sens.py` went empty, then `valve_rule.py` went empty. Unused files and sidecar files were removed. Those two files were restored from the repo. Read-back hashes then matched. The board kept only the needed files. Free space after that restore: 38 KiB.
 
-Board copy notes for this clean copy come after merge.
+Board copy on 2026-12-31 after merge `c61a300474450125a6ce7cd94102d3bd4e9308b7`. Backup: `/Users/tahamassalha/stove_valve/recovered-pyboard/before-copy-space-fix/`. Copy used `python3 scripts/copy_controller_to_pyboard.py`. Read-back hashes matched. The board kept only the controller modules, `boot.py`, and `set_temp.txt`. Free space: 38 KiB. Soft reboot ran the new `main.py`. Start close: both `X12` and `X11` `activate, set to 0`. After start close, both pins `deactivate, set to 1`. Then sensor 1 was about 50, set temp 60, `NEW=>0`, and both close relays stayed on. That is valve 0% with both relays on. The live watch did not reach 100%, because the sensors stayed at or below 55. Unit tests cover the 100% hold with both relays off. `main.py` was left running. This serial watch saw pin lines only. It did not watch relay clicks or valve motion. The valve was not connected to mains by this step. No temperature offset.
 
 Earlier full-open hold notes stay below.
 
@@ -55,7 +55,7 @@ Pins stay the same:
 
 How to test: `python3 scripts/run_unit_tests.py`. Copy with `python3 scripts/copy_controller_to_pyboard.py BACKUP_DIR`. After the board copy, reset and wait for the start close. Watch serial relay lines. Close prints both pins `activate, set to 0`. Open prints `X12` activate and `X11` deactivate. After a middle step both pins print `deactivate, set to 1`. Below 55, both close relays stay on. At 100%, after the open travel, both pins print `deactivate, set to 1`. After the copy, the board should keep only the controller modules, `boot.py`, and `set_temp.txt`. Do not connect the valve to mains if that is unsafe. This is not a calibration.
 
-Board copy notes for the full-open hold step come after that merge.
+Board copy for the full-open hold step on 2026-12-31 after merge `0ba5c26`. Backup: `/Users/tahamassalha/stove_valve/recovered-pyboard/before-full-open-hold-copy/`. After reboot, start close used both relays on. After start close both relays turned off. Sensors were at or below 55, `NEW=>0`, and both close relays stayed on. That live watch did not reach 100%.
 
 Earlier valve-drive notes stay below.
 
