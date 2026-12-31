@@ -31,7 +31,8 @@ What now helps prevent a short `main.py` from running:
 - Copy checks free space before a write. It does not remove the old file first.
 - If a copy leaves `main.py` short, copy tries to restore it from `main.ok`.
 - Serial restore checks each written file size. If flash has no space, it formats, then writes the files again. It keeps `set_temp.txt` and `log.txt` when those files can still be read.
-- The log stays small. Cap 4096 bytes. Keep 8192 free bytes. USB power alone still writes the log. A computer using USB serial still skips log writes.
+- The log stays small. Cap 4096 bytes. Keep 4096 free bytes. USB power alone still writes the log. A computer using USB serial still skips log writes.
+- After `main.ok`, free space is 8192. A reserve of 8192 blocked every log write. Reserve is now 4096 so the log can write and still keep free space.
 
 What changed:
 
