@@ -15,3 +15,5 @@ Stated by Doaa on 2026-12-30. These apply to this Project.
 9. Test everything, and confirm that everything works before treating it as done.
 10. Use a fixed script when the same check or action can be repeated. Do not rely on a one-off manual step when a script can do it.
 11. After a saved board-code change, copy the new files onto the pyboard without asking again. Keep a backup of the board files first.
+12. Keep the pyboard storage as clean as we can. Remove unused files. Keep the code clean. Copy only relevant files. The board has small space.
+13. Use deterministic scripts for copy, for testing, and wherever we can use them.
