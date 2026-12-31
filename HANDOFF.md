@@ -42,6 +42,16 @@ What changed:
 - Copy keeps `log.txt`. Copy still keeps `set_temp.txt` and `boot.py`.
 - The USB drive name can be `PYBOARD` or `PYBFLASH`.
 - Read the log later with `python3 scripts/read_board_log.py`. Or open `log.txt` on the board drive.
+- Unit tests: 178 passed on commit `1fdc4fb2df267764d7aca5681eb5c89759353431`.
+- After copy, board files matched the repo. `main.py` is 9423 bytes. `boot.py` is 1622 bytes.
+- Controller ran. SET 61. Sensors about 24 and 21. Target 0. Both relays on.
+- Sensor 2 printed 0 once on the first sample after reboot, then 20 and 21. Record only.
+- USB was connected during this check, so `log.txt` stayed empty. Live runs have no USB, so the board will write the log then.
+- Free space before this copy: used 71680, free 26112, total 97792.
+- Free space after this copy: used 77312, free 20480, total 97792.
+- `log.txt` can grow to 4096 bytes. The board keeps 8192 free bytes.
+- Backup before this copy: `/Users/tahamassalha/stove_valve/recovered-pyboard/before-log-cap-copy-2026-12-31/`
+- A later USB copy hit a Mac write error on `main.py`. Files were checked again and matched. The controller was left running. This step did not start a long debug of that copy error.
 
 How Doaa reads the log later:
 
