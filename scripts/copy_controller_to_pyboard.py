@@ -5,7 +5,8 @@
 # Restore boot.py from the repo when it is missing, all 0xFF, or different.
 # Remove unused files so the small pyboard flash stays clean.
 # After a copy, eject or remount before trusting Mac file sizes.
-# Do not let main.py write log.txt while this USB drive is mounted.
+# A USB host is connected during this copy. main.py skips log.txt then.
+# USB used only as a power supply still writes log.txt.
 # Remove unused files before the copy, so the small flash has room.
 # After each write, remove macOS sidecar files. Those files are 4 KB each.
 # Does not format the board. Does not copy recovered-pyboard/.

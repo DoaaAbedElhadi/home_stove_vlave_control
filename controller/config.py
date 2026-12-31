@@ -73,6 +73,7 @@ config.fau['hold_seconds'] = 3
 config['log'] = Config()
 # Offline debug log. Live runs write this file on pyboard flash only.
 # The live log is not stored on the iMac.
+# Production may use USB only as a power supply. Write the log then.
 config.log['file'] = 'log.txt'
 config.log['flash_dir'] = '/flash'
 # Cap so the small flash does not fill. 4096 bytes is 8 FAT clusters.

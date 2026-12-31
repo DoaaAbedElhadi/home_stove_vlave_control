@@ -1,6 +1,6 @@
 # Small local log for offline debug.
 # File: /flash/log.txt on the pyboard.
-# Live runs have no Mac. Write the log on pyboard flash only.
+# Write the log on pyboard flash only.
 # Do not write the live log on the iMac.
 # Save only new log lines and errors.
 # Write when a value changes, or every interval_s seconds.
@@ -10,8 +10,10 @@
 # Compress the stored log only when that saves space.
 # This pyboard firmware can unpack zlib. It cannot compress.
 # On start, log boot.py and main.py sizes. A file check matters then.
-# Do not write flash while USB is connected. The USB drive and the
-# board must not write the filesystem at the same time.
+# Production can use USB only as a power supply, with the 220V supply.
+# Write the log in that case. USB power alone is not a USB host.
+# Skip flash writes only when a USB host is connected. The USB drive
+# and the board must not write the filesystem at the same time.
 
 from config import config
 
@@ -30,19 +32,15 @@ COMPRESS_MARK = b'ZL1\n'
 
 
 def usb_host_connected():
-    # True when a USB host is connected. Live heating runs have no USB.
+    # True when a computer is using USB serial.
+    # USB power alone can raise USB_VBUS. That is not a USB host.
+    # Production may use USB only as a power supply. Write the log then.
     try:
         import pyb
     except ImportError:
         return False
     try:
-        if pyb.USB_VCP().isconnected():
-            return True
-    except Exception:
-        pass
-    try:
-        pin = pyb.Pin(pyb.Pin.board.USB_VBUS, pyb.Pin.IN)
-        return pin.value() == 1
+        return bool(pyb.USB_VCP().isconnected())
     except Exception:
         return False
 
@@ -377,7 +375,7 @@ class BoardLog():
         relay_2_on,
         force_reason=None,
     ):
-        # Live runs have USB unplugged. Skip writes while the iMac is connected.
+        # Write when USB is only power. Skip writes while a USB host is connected.
         if self.usb_fn():
             return False
         now = self.now()
