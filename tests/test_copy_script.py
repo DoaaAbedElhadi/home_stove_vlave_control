@@ -39,11 +39,25 @@ class CopyScriptTest(unittest.TestCase):
         )
         self.assertNotIn('README.md', copy_script.FILES)
         self.assertNotIn('boot.py', copy_script.FILES)
+        self.assertTrue(copy_script.BOOT.endswith('boot.py'))
 
     def test_keep_list_holds_boot_and_set_temp(self):
         self.assertIn('boot.py', copy_script.KEEP)
         self.assertIn('set_temp.txt', copy_script.KEEP)
         self.assertNotIn('last_tmp.txt', copy_script.KEEP)
+
+    def test_boot_needs_restore_for_missing_ff_and_wrong_bytes(self):
+        board = tempfile.mkdtemp()
+        self.assertTrue(copy_script.boot_needs_restore(board))
+        write_file(os.path.join(board, 'boot.py'), bytes([0xFF]) * 366)
+        self.assertTrue(copy_script.boot_needs_restore(board))
+        write_file(os.path.join(board, 'boot.py'), b'boot-keep\n')
+        self.assertTrue(copy_script.boot_needs_restore(board))
+        write_file(
+            os.path.join(board, 'boot.py'),
+            open(copy_script.BOOT, 'rb').read(),
+        )
+        self.assertFalse(copy_script.boot_needs_restore(board))
 
     def test_copy_writes_only_needed_files_and_removes_unused(self):
         board = tempfile.mkdtemp()
@@ -60,7 +74,10 @@ class CopyScriptTest(unittest.TestCase):
 
         names = sorted(os.listdir(board))
         self.assertEqual(names, sorted(copy_script.KEEP))
-        self.assertEqual(open(os.path.join(board, 'boot.py'), 'rb').read(), b'boot-keep\n')
+        self.assertEqual(
+            open(os.path.join(board, 'boot.py'), 'rb').read(),
+            open(copy_script.BOOT, 'rb').read(),
+        )
         self.assertEqual(open(os.path.join(board, 'set_temp.txt'), 'rb').read(), b'60\n')
         self.assertFalse(os.path.exists(os.path.join(board, 'last_tmp.txt')))
         self.assertFalse(os.path.exists(os.path.join(board, 'old_extra.py')))
@@ -77,7 +94,8 @@ class CopyScriptTest(unittest.TestCase):
     def test_copy_script_source_names_clean_storage_rules(self):
         path = os.path.join(SCRIPTS, 'copy_controller_to_pyboard.py')
         text = open(path).read()
-        self.assertIn('Copy only the working controller modules.', text)
+        self.assertIn('Copy only the working controller modules and the known good boot.py.', text)
+        self.assertIn('Restore boot.py from the repo', text)
         self.assertIn('Remove unused files', text)
         self.assertIn('Remove unused files before the copy', text)
         self.assertIn('Does not copy README.md or __pycache__.', text)

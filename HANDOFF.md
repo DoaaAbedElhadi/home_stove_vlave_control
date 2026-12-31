@@ -6,7 +6,49 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 Date: 2026-12-31.
 
-This step records the current status. It does not change controller code. Nothing was written to the pyboard.
+Doaa connected 2 LED lamps, one on each relay. She used only the external power supply, with USB disconnected. Then she disconnected the power supply and connected it again. She thought `boot.py` was corrupted again.
+
+This step checked the board, restored the truncated `main.py`, and added fixed scripts so the same check and restore can be repeated.
+
+What was found:
+
+- The board enumerated. USB serial and the `PYBOARD` drive were both present.
+- `boot.py` was not corrupted. Size 977 bytes. First bytes `# boot.py -- run`. Not `0xFF`. Hash matched the repo.
+- The earlier broken `boot.py` was 366 bytes of `0xFF`. That pattern was not present now.
+- `main.py` was truncated. Size 5120 bytes. The repo file is 7893 bytes. The board file was an exact prefix of the repo file, cut in the middle of `active_sensors`.
+- After 13:22 IST the same `main.py` was still 7893 bytes and the controller was running.
+- Other controller files matched the repo. `set_temp.txt` was `61`.
+- Soft reboot ran `boot.py`, then sat at the REPL. The truncated `main.py` has no `main.run()`, so the controller did not start.
+- USB and 3V together did not happen in this test. USB was disconnected.
+- The controller writes `set_temp.txt`, not `main.py`. `set_temp.txt` stayed intact.
+- The drive was not mounted during the lamp test, because USB was disconnected.
+- LED lamps were on the relays. There is no voltage log. The evidence does not prove a brown-out.
+- The exact cause of the 5120-byte cut is not proven. The proven fault is a truncated `main.py`, not a bad `boot.py`.
+
+What changed:
+
+- Backup: `/Users/tahamassalha/stove_valve/recovered-pyboard/before-boot-recheck-2026-12-31/`
+- `main.py` was restored with `python3 scripts/copy_controller_to_pyboard.py`.
+- Copy script now also writes the known good `boot.py`.
+- New check: `python3 scripts/check_board_files.py LOG_PATH`.
+- After restore, `main.py` ran. Sensors about 24 and 21. Set 61. Target 0. Both relays on.
+- Sensor 2 printed 0 once on the first sample after reboot, then 20 and 21. Record only.
+
+Pins stay the same:
+
+- Relays: relay 1 `X12`, relay 2 `X11`. Both active-low.
+- Relay 1 / `X12` goes to L1. Relay 2 / `X11` goes to the switched control. N is connected directly.
+- Sensor 1: chip select `X5`, SO `X7`, SCK `X6`, SPI(1). Display CLK `Y1`, DIO `Y2`.
+- Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`, SPI(2). Display CLK `X9`, DIO `X10`.
+- Set display: clock `Y3`, data `Y4`.
+- Mode: `X1`.
+- Plus button: `Y12` and `5V`. Minus button: `Y11` and `5V`.
+
+How to test: after a power cycle, mount the board and run `python3 scripts/check_board_files.py LOG_PATH`. `boot.py` should be 977 bytes and match the repo. `main.py` should be 7893 bytes and match the repo. Then run `python3 scripts/check_board_limits.py LOG_PATH`. `main.py` should print `SET` and sensor lines. If a file check fails, back up, then run `python3 scripts/copy_controller_to_pyboard.py BACKUP_DIR`. Eject the `PYBOARD` drive before unplugging USB. Do not keep USB and the external supply connected together. This is not a calibration.
+
+Earlier current-status notes stay below.
+
+This earlier step records the current status. It does not change controller code. Nothing was written to the pyboard.
 
 - Lower limit is 40. High limit is 99.
 - Live set temperature is 61. Doaa said 61 is OK.
