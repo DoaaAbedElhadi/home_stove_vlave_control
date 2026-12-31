@@ -38,6 +38,8 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(config.calc.upper_temp_delta, 5)
         self.assertEqual(config.calc.lower_temp_delta, 0)
         self.assertEqual(config.fau.lower_position, 1)
+        self.assertEqual(config.fau.hold_seconds, 3)
+        self.assertGreaterEqual(config.fau.hold_seconds, 3)
 
     def test_save_file_is_set_temp_txt(self):
         self.assertEqual(config.tmp_set.set_temp_file, 'set_temp.txt')

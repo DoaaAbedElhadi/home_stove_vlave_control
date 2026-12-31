@@ -65,3 +65,7 @@ config['fau'] = Config()
 config.fau['open_travel_time'] = 105
 config.fau['close_travel_time'] = 105
 config.fau['lower_position'] = 1
+# After a timed middle move, both relays turn off to hold the valve.
+# Wait this many seconds before the next position change.
+# 3 seconds is a few seconds. It is not a measured valve time.
+config.fau['hold_seconds'] = 3

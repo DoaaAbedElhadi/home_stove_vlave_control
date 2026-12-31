@@ -1,7 +1,9 @@
 # Timed valve rule for the stove controller.
-# At or below 55: closed, position 0.
-# At or above 99: open, full travel.
-# Between 55 and 99: open in proportion.
+# The valve acts from the set temperature and the lower limit.
+# At or below the lower limit 55: closed, position 0.
+# At or above the set temperature: open, full travel.
+# Between the lower limit and the set temperature: open in proportion.
+# Set temperature stays between 55 and 99. High limit 99 still caps the set.
 # Target stays between 0 and full travel. Do not leave a negative target.
 #
 # Two-sensor order:
@@ -24,23 +26,34 @@ def clamp_position(position, full_travel=None):
 
 def proportion_position(
     measured_temp,
+    set_temp=None,
     low_temp=None,
     high_temp=None,
     open_travel_time=None,
 ):
     if low_temp is None:
         low_temp = config.tmp_set.min
+    # The set temperature is the open end of the proportion.
+    # high_temp stays as a cap, default 99, so a missing set temp
+    # still uses the agreed high limit.
+    if set_temp is None:
+        if high_temp is None:
+            set_temp = config.tmp_set.max
+        else:
+            set_temp = high_temp
     if high_temp is None:
         high_temp = config.tmp_set.max
+    if set_temp > high_temp:
+        set_temp = high_temp
     if open_travel_time is None:
         open_travel_time = config.fau.open_travel_time
 
     if measured_temp <= low_temp:
         position = 0
-    elif measured_temp >= high_temp:
+    elif set_temp <= low_temp or measured_temp >= set_temp:
         position = open_travel_time
     else:
-        open_part = (measured_temp - low_temp) / float(high_temp - low_temp)
+        open_part = (measured_temp - low_temp) / float(set_temp - low_temp)
         position = open_part * open_travel_time
     return clamp_position(position, open_travel_time)
 
@@ -91,4 +104,4 @@ def target_position(
         current_position,
         two_sensor_mode,
     )
-    return proportion_position(measured)
+    return proportion_position(measured, set_temp=set_temp)

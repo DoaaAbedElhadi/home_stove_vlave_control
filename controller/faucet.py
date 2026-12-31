@@ -7,11 +7,22 @@
 # Target 0 keeps closing with no time limit until a new target is needed.
 # Target full travel keeps opening with no time limit until a new target is needed.
 # Those end drives do not sleep, so the main loop can still read temperature.
-# Middle positions still use timed steps.
+# Middle positions use timed steps from the current position.
+# Relay states, both active-low on X12 and X11:
+# - Close: both relays on.
+# - Open: relay 1 on, relay 2 off.
+# - Hold: both relays off.
+# After a middle step, wait the step time, then turn both relays off to hold.
+# Hold at least a few seconds before changing position again.
 
 from config import config
 from time import sleep
 from relay import RELAY
+
+try:
+    from time import time as wall_time
+except ImportError:
+    wall_time = None
 
 try:
     from machine import Pin
@@ -21,10 +32,25 @@ except ImportError:
 
 class FAU():
 
-    def __init__(self, relay_1=None, relay_2=None, sleep_fn=None, close_on_start=True):
+    def __init__(
+        self,
+        relay_1=None,
+        relay_2=None,
+        sleep_fn=None,
+        close_on_start=True,
+        clock_fn=None,
+    ):
         self.sleep_fn = sleep if sleep_fn is None else sleep_fn
+        if clock_fn is not None:
+            self.clock_fn = clock_fn
+        elif wall_time is not None:
+            self.clock_fn = wall_time
+        else:
+            self.clock_fn = lambda: 0
         # None, 'close', or 'open'. End drives stay on across loops.
         self.end_drive = None
+        # After a middle move, hold until this clock time. None means not holding.
+        self.hold_until = None
         if relay_1 is None or relay_2 is None:
             self.ctr_1 = Pin(Pin.board.X12, Pin.OUT)
             self.ctr_2 = Pin(Pin.board.X11, Pin.OUT)
@@ -35,12 +61,30 @@ class FAU():
             self.relay_2 = relay_2
 
         if close_on_start:
-            self.close(config.fau.close_travel_time)
+            # Start close uses the close travel time, then both relays off.
+            # The main loop then decides the next target.
+            self._start_close_drive()
+            self.sleep_fn(config.fau.close_travel_time)
+            self._stop_drive()
 
         self.current_position = 0
         self.lower_position = config.fau.lower_position
 
+    def _now(self):
+        return self.clock_fn()
+
+    def _is_holding(self):
+        if self.hold_until is None:
+            return False
+        return self._now() < self.hold_until
+
+    def _begin_hold(self):
+        # Hold: both relays off. Then wait before the next position change.
+        self._stop_drive()
+        self.hold_until = self._now() + config.fau.hold_seconds
+
     def _stop_drive(self):
+        # Hold state: both relays off.
         self.relay_1.deactivate()
         self.relay_2.deactivate()
         self.end_drive = None
@@ -52,20 +96,23 @@ class FAU():
         self.end_drive = 'close'
 
     def _start_open_drive(self):
-        # Open: relay 2 off, relay 1 on.
+        # Open: one relay on and one relay off.
+        # Relay 1 on X12 stays on. Relay 2 on X11 stays off.
         self.relay_2.deactivate()
         self.relay_1.activate()
         self.end_drive = 'open'
 
     def close(self, time):
+        self.hold_until = None
         self._start_close_drive()
         self.sleep_fn(time)
-        self._stop_drive()
+        self._begin_hold()
 
     def open(self, time):
+        self.hold_until = None
         self._start_open_drive()
         self.sleep_fn(time)
-        self._stop_drive()
+        self._begin_hold()
 
     def _close_seconds(self, position_delta):
         # Position units follow open travel. Close time can differ later.
@@ -91,8 +138,14 @@ class FAU():
 
         full_travel = config.fau.open_travel_time
 
+        # After a middle step, hold with both relays off.
+        # Do not change position again until the hold time has passed.
+        if self._is_holding() and self.end_drive is None:
+            return
+
         # 0%: keep closing. No time limit. Do not block the main loop.
         if new_position == 0:
+            self.hold_until = None
             if self.end_drive != 'close':
                 if self.end_drive is not None:
                     self._stop_drive()
@@ -105,6 +158,7 @@ class FAU():
 
         # 100%: keep opening. No time limit. Do not block the main loop.
         if new_position == full_travel:
+            self.hold_until = None
             if self.end_drive != 'open':
                 if self.end_drive is not None:
                     self._stop_drive()
@@ -122,6 +176,10 @@ class FAU():
             self.open(new_position - self.current_position)
         elif new_position < self.current_position:
             self.close(self._close_seconds(self.current_position - new_position))
+        else:
+            # Already at this middle position. Keep both relays off.
+            self._stop_drive()
+            return
 
         self.current_position = new_position
 
