@@ -6,6 +6,64 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 Date: 2026-12-31.
 
+Doaa approved freeing pyboard space and adding debug prints for a sensor reading 0. This step did that in the repo. Nothing was copied to the pyboard. The iMac worker will copy after merge.
+
+### Why a MAX6675 sensor can show 0
+
+Known facts:
+
+- In production, sensor 2 went from about 13 to 0 after 220V.
+- In the lab, with and without 220V, sensor 2 stayed about 22 to 25.
+- Sensor 1 open reads `-254`.
+- A raw MAX6675 word of 0 decodes to 0 C. Open fault is `-254`.
+
+What the code does:
+
+- `controller/max6675.py` uses datasheet decode: `temperature_c = ((word >> 3) & 0x0FFF) * 0.25`.
+- Word `0x0000` has D2 clear, so it is **not** an open fault. It is 0.00 C. `round(0.00)` is 0.
+- Open fault needs bit D2 (`0x0004`). That path returns `fault_data` `-254`. The display then shows `lo`, not `0`.
+- `controller/temp_sens.py` starts each SPI read with `data = bytearray(4)`, which is four zero bytes. If SPI leaves those zeros, the word is 0 and the shown value is 0.
+- The first read after start does not wait 250 ms. `_wait_for_conversion` returns at once when `_last_cs_high_ms` is still empty. After a reset, sensor 2 has already printed 0 once, then a normal room value.
+- A real 0 C read is possible in cold water, but the production jump from 13 to 0, and the later lab reads of 22 to 25, do not look like a steady 0 C bath.
+
+Most likely cause of a shown 0: a raw word of 0, not an open probe and not a display bug. That word can come from a failed or empty SPI read, a first conversion that is not ready, or noise on sensor 2 SO. 220V can make that more likely. The lab watch did not catch a stuck 0, so the live cause is not proven yet.
+
+The new serial line prints only when the shown value is 0, or the raw word looks bad (`0x0000`, `0xFFFF`, D15 set, or D1 set):
+
+`S0 <sensor> raw=0x<word> dec=<value>`
+
+A normal room read does not print that line.
+
+### What changed
+
+- Board files copied to the pyboard lost long comments and unused text. Needed logic stayed. A few short comments remain so the files are still easy to follow.
+- `main.py` still ends with `# MAIN_FILE_END`.
+- `boot.py` still restores a short `main.py` from `main.ok` when no USB host is connected, and still refuses a short file when restore cannot run.
+- Unused TM1637 helpers were removed. `show()` and `temperature()` stayed.
+- `temp_sens.py` prints the `S0` line only on a 0 or bad raw read. It does not print every sample.
+- File-byte save, counting `main.py` and `main.ok`: 29134 bytes. Cluster save on 512-byte blocks: 28160 bytes.
+- Last board free space was 3072. After this copy, estimated free space is about 31232 bytes, with `log.txt` still 3594 bytes. That is more than the 4096-byte log reserve.
+- Unit tests: 194 ran, 193 passed, 1 skipped, on commit `69dc86a38772d8241f8e69e4a879ab2aa0ee2285`. The skipped test needs the iMac truncated `main.py` backup.
+- This cloud run did not copy files to the pyboard.
+
+Pins stay the same:
+
+- Relays: relay 1 `X12`, relay 2 `X11`. Both active-low.
+- Relay 1 / `X12` goes to L1. Relay 2 / `X11` goes to the switched control. N is connected directly.
+- Sensor 1: chip select `X5`, SO `X7`, SCK `X6`, SPI(1). Display CLK `Y1`, DIO `Y2`.
+- Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`, SPI(2). Display CLK `X9`, DIO `X10`.
+- Set display: clock `Y3`, data `Y4`.
+- Mode: `X1`.
+- Plus button: `Y12` and `5V`. Minus button: `Y11` and `5V`.
+
+How to test: `python3 scripts/run_unit_tests.py`. After the iMac copy, run `python3 scripts/check_board_files.py LOG_PATH`, `python3 scripts/check_board_space.py LOG_PATH`, and `python3 scripts/check_board_limits.py LOG_PATH`. Free space should be more than 4096 bytes. `main.py` should print `SET` and sensor lines. If a sensor shows 0, serial should also show `S0`, the sensor number, the raw word, and the decoded value. Open sensor 1 should still show `-254`, not 0. Watch sensor 2 with and without 220V. This is not a calibration.
+
+Earlier current-status notes stay below.
+
+## Earlier short main.py status
+
+Date: 2026-12-31.
+
 Doaa said `main.py` was OK until she disconnected power. After that it was cut short. This step checked the cause and added a boot guard. The small log stays. Cap is still 4096 bytes.
 
 Doaa also confirmed: in production USB is used only as a power supply, together with the 220V supply. The log must still be written in that case. USB power alone is not a USB host.

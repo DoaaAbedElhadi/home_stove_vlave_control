@@ -1,9 +1,5 @@
-
-
 class RELAY():
-
 	def __init__(self, ctr, active_low):
-
 		self.ctr = ctr
 		self.active_low = active_low
 
@@ -24,7 +20,6 @@ class RELAY():
 			self.ctr.value(0)
 
 	def is_on(self):
-		# On means the relay is active. Active-low pins read 0 when on.
 		value = self.ctr.value()
 		if self.active_low:
 			return value == 0

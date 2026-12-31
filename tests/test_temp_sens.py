@@ -1,8 +1,10 @@
 # Unit tests for live sensor reads. These run without the pyboard.
 
+import io
 import os
 import sys
 import unittest
+from contextlib import redirect_stdout
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTROLLER = os.path.join(ROOT, 'controller')
@@ -72,6 +74,56 @@ class TempSensDecodeTest(unittest.TestCase):
         temp = sensor.read_once()
         self.assertEqual(temp, config.temp_sens.fault_data)
         self.assertEqual(sensor.temp, config.temp_sens.fault_data)
+
+    def test_zero_word_reads_as_0_not_open_fault(self):
+        sensor, display = make_sensor([0x00, 0x00, 0x00, 0x00])
+        self.assertEqual(sensor.temp_c([0x00, 0x00]), 0)
+        self.assertNotEqual(sensor.temp_c([0x00, 0x00]), config.temp_sens.fault_data)
+        temp = sensor.read_once()
+        self.assertEqual(temp, 0)
+        self.assertEqual(display.temps[-1], 0)
+
+    def test_empty_spi_buffer_stays_zero_and_reads_as_0(self):
+        class EmptySpi:
+            def __init__(self):
+                self.reads = 0
+
+            def readinto(self, buf):
+                self.reads += 1
+
+        display = FakeTempDisplay()
+        sensor = SENSOR(
+            2,
+            cs=FakeCs(),
+            spi=EmptySpi(),
+            display=display,
+            start_thread=False,
+        )
+        self.assertEqual(sensor.read_once(), 0)
+        self.assertEqual(sensor.temp, 0)
+
+    def test_zero_or_bad_read_prints_raw_decoded_and_sensor(self):
+        sensor, _display = make_sensor([0x00, 0x00, 0x00, 0x00])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            sensor.read_once()
+        text = buf.getvalue()
+        self.assertIn('S0 1 raw=0x0000 dec=0', text)
+
+        sensor.spi_num = 2
+        sensor.spi.set_bytes([0xFF, 0xFF, 0x00, 0x00])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            sensor.read_once()
+        text = buf.getvalue()
+        self.assertIn('S0 2 raw=0xffff', text)
+
+    def test_normal_read_does_not_print_zero_debug(self):
+        sensor, _display = make_sensor([0x03, 0x20, 0x00, 0x00])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            sensor.read_once()
+        self.assertNotIn('S0 ', buf.getvalue())
 
     def test_get_temp_shows_the_decoded_value(self):
         sensor, display = make_sensor([0x03, 0x20, 0x00, 0x00])
@@ -251,6 +303,8 @@ class TempSensSourceTest(unittest.TestCase):
         self.assertIn('self.temp = temp', source)
         self.assertIn('self._show_latest()', source)
         self.assertNotIn('int(sum(self.temp_samples)', source)
+        self.assertIn('S0 {} raw=0x{:04x} dec={}', source)
+        self.assertIn('print_zero_or_bad', source)
 
 
 class TempSensDisplayStartTest(unittest.TestCase):

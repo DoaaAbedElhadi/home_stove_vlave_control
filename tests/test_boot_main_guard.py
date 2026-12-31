@@ -109,7 +109,8 @@ class BootMainGuardTest(unittest.TestCase):
         text = open(BOOT).read()
         self.assertNotIn('pyb.Pin.board.USB_VBUS', text)
         self.assertIn('USB_VCP().isconnected()', text)
-        self.assertIn('USB power alone', text)
+        self.assertIn('usb_host_connected()', text)
+        self.assertIn('restore_main()', text)
 
 
 if __name__ == '__main__':

@@ -52,6 +52,7 @@ Working code is in `controller/`. After the lamp power-cycle test, `boot.py` was
 
 Current status:
 
+- A shown sensor 0 is a decoded 0 from raw word 0, not the open fault `-254`. Board files were trimmed to free flash. A 0 or bad raw read now prints `S0`, the sensor number, the raw word, and the decoded value. This step did not copy files to the pyboard.
 - Doaa confirmed production USB is only a power supply, together with the 220V supply. The log is written in that case.
 - USB power alone is not treated as a USB host. A board check with USB power present wrote `/flash/log.txt`. Serial read showed 536 bytes.
 - The Mac USB drive can show a stale `log.txt` size. Read the log over serial if the drive still shows 0.

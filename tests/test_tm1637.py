@@ -123,7 +123,8 @@ class Tm1637ShowTest(unittest.TestCase):
         recovered_text = open(recovered, 'r').read()
         self.assertNotEqual(working_text, recovered_text)
         self.assertIn("text = '    ' if not string else string", working_text)
-        self.assertIn('Do not blank first', working_text)
+        self.assertIn('self.write(segments[:4])', working_text)
+        self.assertNotIn("self.show('')", working_text)
         self.assertIn('segments = self.encode_string(string)', recovered_text)
 
 
