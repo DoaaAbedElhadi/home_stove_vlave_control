@@ -97,6 +97,8 @@ class Main():
         self.bench_steps = read_bench_steps()
         self.bench_index = 0
         self.bench_close_loops = 0
+        # True after this step has started a drive or a hold.
+        self.bench_step_started = False
 
     def _bench_step(self):
         if not self.bench_steps:
@@ -117,10 +119,16 @@ class Main():
             if self.bench_close_loops >= 5:
                 self.bench_index += 1
                 self.bench_close_loops = 0
+                self.bench_step_started = False
             return
         self.bench_close_loops = 0
-        if self.fau.end_drive is None and not self.fau._is_holding():
+        if self.fau.end_drive is not None or self.fau._is_holding():
+            self.bench_step_started = True
+            return
+        # Advance only once, after this step has moved and then gone idle.
+        if self.bench_step_started:
             self.bench_index += 1
+            self.bench_step_started = False
 
     def _read_mode(self):
         # Sample a few times. Mixed samples mean the middle position.

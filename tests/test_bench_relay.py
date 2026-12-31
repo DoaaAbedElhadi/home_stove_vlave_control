@@ -129,6 +129,7 @@ class BenchRelayTest(unittest.TestCase):
         self.assertIn('read_bench_steps()', source)
         self.assertIn('if bench is not None:', source)
         self.assertIn('Do not rewrite the file while running.', source)
+        self.assertIn('bench_step_started', source)
 
     def test_tmp_set_reloads_set_temp_only_in_sim_mode(self):
         path = os.path.join(CONTROLLER, 'tmp_set.py')
@@ -143,6 +144,7 @@ class BenchRelayTest(unittest.TestCase):
         self.assertIn("lambda t: 'SIM:' in t", source)
         self.assertIn('soft reboot', source)
         self.assertIn('could not reach the pyboard REPL', source)
+        self.assertIn('def case_done(', source)
         self.assertNotIn("'NEW=>' in t or 'SIM:' in t", source)
 
 

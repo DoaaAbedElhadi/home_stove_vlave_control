@@ -229,30 +229,22 @@ def saw_case(text, case):
     )
 
 
+def case_done(text, case):
+    # Keep one serial buffer for the case. Drive lines can arrive with SIM/SET.
+    if not saw_case(text, case):
+        return False
+    if case['expect'] == 'close':
+        return saw_close(text)
+    if case['expect'] == 'full':
+        return saw_open(text) and saw_hold(text)
+    return (saw_open(text) or saw_close(text)) and saw_hold(text)
+
+
 def run_cases(fd, log):
     results = []
     for case in CASES:
         print('CASE {} sim={} set={}'.format(case['name'], case['sim'], case['set']))
-        ok_step, text_step = wait_for(fd, log, 150, lambda t, c=case: saw_case(t, c))
-        if case['expect'] == 'close':
-            ok_drive, text_drive = wait_for(fd, log, 20, saw_close)
-            ok = ok_step and ok_drive
-            text = text_step + text_drive
-        elif case['expect'] == 'full':
-            # Full open can take the remaining travel, then both relays off.
-            ok_open, text_open = wait_for(fd, log, 120, saw_open)
-            ok_hold, text_hold = wait_for(fd, log, 120, saw_hold)
-            ok = ok_step and ok_open and ok_hold
-            text = text_step + text_open + text_hold
-        else:
-            # Middle: open or close for the step, then both relays off.
-            ok_drive, text_drive = wait_for(
-                fd, log, 120, lambda t: saw_open(t) or saw_close(t)
-            )
-            # The step can take about 52 s. Wait long enough for both relays off.
-            ok_hold, text_hold = wait_for(fd, log, 120, saw_hold)
-            ok = ok_step and ok_drive and ok_hold
-            text = text_step + text_drive + text_hold
+        ok, text = wait_for(fd, log, 180, lambda t, c=case: case_done(t, c))
         results.append({'name': case['name'], 'ok': ok, 'text': text})
         print('RESULT {} {}'.format(case['name'], 'pass' if ok else 'fail'))
         if not ok:
