@@ -4,7 +4,7 @@ Recovered pyboard code and working controller code for the stove 3-way valve.
 
 Start with `HANDOFF.md`. Sensor decode and the calibration note are in `docs/sensor-check.md`. The valve step time formula is in `docs/valve-step-time.md`.
 
-Current status: lower limit 40, high limit 99, live set 61. Freeze looks fixed. Bench relay cases passed. Calibration is still open. Live system test is next. The board writes a small `log.txt` for offline debug.
+Current status: lower limit 40, high limit 99, live set 61. Freeze looks fixed. Bench relay cases passed. Calibration is still open. Live system test is next. The board writes a small `/flash/log.txt` on pyboard flash for offline debug. The live log is not stored on the iMac.
 
 After a power cycle, check board files with `python3 scripts/check_board_files.py LOG_PATH`. Copy and restore with `python3 scripts/copy_controller_to_pyboard.py BACKUP_DIR`. That copy also writes the known good `boot.py`. Measure free space with `python3 scripts/check_board_space.py LOG_PATH`. Read the board log with `python3 scripts/read_board_log.py`.
 

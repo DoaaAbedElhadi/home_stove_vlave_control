@@ -37,6 +37,12 @@ class CheckBoardSpaceTest(unittest.TestCase):
         self.assertIn('free_bytes ', report)
         self.assertIn('total_bytes ', report)
 
+    def test_space_script_can_read_serial_when_drive_is_missing(self):
+        path = os.path.join(SCRIPTS, 'check_board_space.py')
+        text = open(path).read()
+        self.assertIn('os.statvfs("/flash")', text)
+        self.assertIn('measure_space_serial', text)
+
     def test_read_board_log_reads_log_txt(self):
         folder = tempfile.mkdtemp()
         handle = open(os.path.join(folder, 'log.txt'), 'w')

@@ -15,6 +15,7 @@ if TESTS not in sys.path:
 
 from fakes import FakeClock
 from log import BoardLog
+from log import board_log_path
 from log import trim_text
 from config import config
 
@@ -125,6 +126,14 @@ class BoardLogTest(unittest.TestCase):
         self.assertIn('max_bytes', text)
         self.assertIn('why=file', text)
         self.assertIn('Do not write flash while USB is connected', text)
+        self.assertIn('/flash/log.txt', text)
+        self.assertIn('Do not write the live log on the iMac', text)
+
+    def test_default_log_path_stays_off_the_imac_live_run(self):
+        path = board_log_path()
+        self.assertTrue(path.endswith('log.txt'))
+        self.assertNotIn('/Users/', path)
+        self.assertNotIn('Macintosh', path)
 
     def test_usb_connected_skips_flash_writes(self):
         folder = tempfile.mkdtemp()

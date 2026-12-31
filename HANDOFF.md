@@ -15,7 +15,8 @@ Last check, before this step: `boot.py` was OK. `main.py` had been truncated to 
 What changed:
 
 - Free space is measured with `python3 scripts/check_board_space.py LOG_PATH`.
-- New module `controller/log.py`. The board writes `log.txt`.
+- New module `controller/log.py`. The live log is `/flash/log.txt` on the pyboard flash.
+- The live test runs without the Mac. The live log is not written on the iMac.
 - The log keeps set temperature, both sensors, target, relay 1, relay 2, and a short reason.
 - Reasons: `boot`, `change`, `interval`, `file`.
 - On start, the log writes `boot.py` and `main.py` sizes. A file check matters then.

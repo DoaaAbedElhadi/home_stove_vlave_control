@@ -1,5 +1,7 @@
 # Small local log for offline debug.
-# File: log.txt
+# File: /flash/log.txt on the pyboard.
+# Live runs have no Mac. Write the log on pyboard flash only.
+# Do not write the live log on the iMac.
 # Write when a value changes, or every interval_s seconds.
 # Do not write every main loop. That would fill the small flash.
 # Cap the file at max_bytes. Drop the oldest lines when it is full.
@@ -36,6 +38,21 @@ def usb_host_connected():
         return pin.value() == 1
     except Exception:
         return False
+
+
+def flash_path(name):
+    # On the pyboard, files live under /flash. Computer tests have no /flash.
+    if os is None:
+        return name
+    try:
+        os.stat(config.log.flash_dir)
+        return config.log.flash_dir + '/' + name
+    except (OSError, AttributeError):
+        return name
+
+
+def board_log_path():
+    return flash_path(config.log.file)
 
 
 def file_size(path):
@@ -77,7 +94,7 @@ class BoardLog():
         clock_fn=None,
         usb_fn=None,
     ):
-        self.path = config.log.file if path is None else path
+        self.path = board_log_path() if path is None else path
         self.max_bytes = config.log.max_bytes if max_bytes is None else max_bytes
         self.interval_s = (
             config.log.interval_s if interval_s is None else interval_s
@@ -166,8 +183,8 @@ class BoardLog():
         now = self.now()
         line = 't={} boot.py={} main.py={} why=file\n'.format(
             int(now),
-            file_size('boot.py'),
-            file_size('main.py'),
+            file_size(flash_path('boot.py')),
+            file_size(flash_path('main.py')),
         )
         try:
             self.append_line(line)

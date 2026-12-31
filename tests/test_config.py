@@ -47,6 +47,7 @@ class ConfigTest(unittest.TestCase):
 
     def test_log_file_is_small_and_slow(self):
         self.assertEqual(config.log.file, 'log.txt')
+        self.assertEqual(config.log.flash_dir, '/flash')
         self.assertEqual(config.log.max_bytes, 4096)
         self.assertEqual(config.log.interval_s, 60)
         self.assertGreaterEqual(config.log.interval_s, 30)
