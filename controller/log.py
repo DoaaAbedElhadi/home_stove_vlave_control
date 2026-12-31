@@ -4,6 +4,8 @@
 # Do not write every main loop. That would fill the small flash.
 # Cap the file at max_bytes. Drop the oldest lines when it is full.
 # On start, log boot.py and main.py sizes. A file check matters then.
+# Do not write flash while USB is connected. The USB drive and the
+# board must not write the filesystem at the same time.
 
 from config import config
 
@@ -11,6 +13,29 @@ try:
     from time import time as wall_time
 except ImportError:
     wall_time = None
+
+try:
+    import os
+except ImportError:
+    os = None
+
+
+def usb_host_connected():
+    # True when a USB host is connected. Live heating runs have no USB.
+    try:
+        import pyb
+    except ImportError:
+        return False
+    try:
+        if pyb.USB_VCP().isconnected():
+            return True
+    except Exception:
+        pass
+    try:
+        pin = pyb.Pin(pyb.Pin.board.USB_VBUS, pyb.Pin.IN)
+        return pin.value() == 1
+    except Exception:
+        return False
 
 
 def file_size(path):
@@ -50,6 +75,7 @@ class BoardLog():
         max_bytes=None,
         interval_s=None,
         clock_fn=None,
+        usb_fn=None,
     ):
         self.path = config.log.file if path is None else path
         self.max_bytes = config.log.max_bytes if max_bytes is None else max_bytes
@@ -62,6 +88,7 @@ class BoardLog():
             self.clock_fn = wall_time
         else:
             self.clock_fn = lambda: 0
+        self.usb_fn = usb_host_connected if usb_fn is None else usb_fn
         self.last_values = None
         self.last_write_at = None
 
@@ -121,6 +148,11 @@ class BoardLog():
             handle.write(text)
         finally:
             handle.close()
+        if os is not None:
+            try:
+                os.sync()
+            except (AttributeError, OSError):
+                pass
 
     def append_line(self, line):
         text = trim_text(self.read_text() + line, self.max_bytes)
@@ -129,6 +161,8 @@ class BoardLog():
 
     def write_file_sizes(self):
         # A later file check can compare these sizes after a power cycle.
+        if self.usb_fn():
+            return False
         now = self.now()
         line = 't={} boot.py={} main.py={} why=file\n'.format(
             int(now),
@@ -152,6 +186,9 @@ class BoardLog():
         relay_2_on,
         force_reason=None,
     ):
+        # Live runs have USB unplugged. Skip writes while the iMac is connected.
+        if self.usb_fn():
+            return False
         now = self.now()
         values = self.values(
             set_temp, sens_1, sens_2, target, relay_1_on, relay_2_on

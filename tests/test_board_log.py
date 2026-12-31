@@ -31,6 +31,7 @@ class BoardLogTest(unittest.TestCase):
                 config.log.interval_s if interval_s is None else interval_s
             ),
             clock_fn=self.clock,
+            usb_fn=lambda: False,
         )
 
     def read_log(self, board_log):
@@ -123,6 +124,19 @@ class BoardLogTest(unittest.TestCase):
         self.assertIn('interval_s', text)
         self.assertIn('max_bytes', text)
         self.assertIn('why=file', text)
+        self.assertIn('Do not write flash while USB is connected', text)
+
+    def test_usb_connected_skips_flash_writes(self):
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, 'log.txt')
+        board_log = BoardLog(
+            path=path,
+            clock_fn=FakeClock(100),
+            usb_fn=lambda: True,
+        )
+        self.assertFalse(board_log.write_file_sizes())
+        self.assertFalse(board_log.maybe_write(61, 24, 21, 0, True, True))
+        self.assertFalse(os.path.exists(path))
 
 
 if __name__ == '__main__':
