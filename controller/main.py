@@ -30,6 +30,15 @@ SIM_TEMP_FILE = 'sim_temp.txt'
 
 def read_sim_temp(path=None):
     # Return a fake temperature, or None to keep the real sensors.
+    steps = read_bench_steps(path)
+    if not steps:
+        return None
+    return steps[0][0]
+
+
+def read_bench_steps(path=None):
+    # sim_temp.txt lines: fake_temp set_temp
+    # Missing file means use the real sensors.
     if path is None:
         path = SIM_TEMP_FILE
     try:
@@ -37,15 +46,28 @@ def read_sim_temp(path=None):
     except OSError:
         return None
     try:
-        text = handle.read().strip()
+        text = handle.read()
     finally:
         handle.close()
-    if text == '':
+    steps = []
+    for line in text.splitlines():
+        parts = line.split()
+        if not parts:
+            continue
+        try:
+            sim_temp = int(parts[0])
+        except ValueError:
+            continue
+        set_temp = None
+        if len(parts) > 1:
+            try:
+                set_temp = int(parts[1])
+            except ValueError:
+                set_temp = None
+        steps.append((sim_temp, set_temp))
+    if not steps:
         return None
-    try:
-        return int(text)
-    except ValueError:
-        return None
+    return steps
 
 
 class Main():
@@ -71,6 +93,34 @@ class Main():
         self._apply_mode(self._read_mode())
 
         self.sens2_initialized = False
+        # Bench sequence stays on the board. Do not rewrite the file while running.
+        self.bench_steps = read_bench_steps()
+        self.bench_index = 0
+        self.bench_close_loops = 0
+
+    def _bench_step(self):
+        if not self.bench_steps:
+            return None
+        if self.bench_index >= len(self.bench_steps):
+            return self.bench_steps[-1]
+        return self.bench_steps[self.bench_index]
+
+    def _advance_bench(self, target):
+        # Close stays a few loops, then the next fake read and set point.
+        # A middle or full move waits until both relays are off and the hold ends.
+        if not self.bench_steps:
+            return
+        if self.bench_index >= len(self.bench_steps) - 1:
+            return
+        if target == 0:
+            self.bench_close_loops += 1
+            if self.bench_close_loops >= 5:
+                self.bench_index += 1
+                self.bench_close_loops = 0
+            return
+        self.bench_close_loops = 0
+        if self.fau.end_drive is None and not self.fau._is_holding():
+            self.bench_index += 1
 
     def _read_mode(self):
         # Sample a few times. Mixed samples mean the middle position.
@@ -101,11 +151,14 @@ class Main():
             current_tmp_2 = self.temp_sensor_2.get_temp()
             print('MAIN: SENSE 2: {}'.format(current_tmp_2))
             # Real sensors stay the normal path. A bench test can force a fake read.
-            sim_temp = read_sim_temp()
-            if sim_temp is not None:
-                current_tmp_1 = sim_temp
-                current_tmp_2 = sim_temp
-                print('SIM: {}'.format(sim_temp))
+            bench = self._bench_step()
+            if bench is not None:
+                current_tmp_1 = bench[0]
+                current_tmp_2 = bench[0]
+                print('SIM: {}'.format(bench[0]))
+                if bench[1] is not None:
+                    self.tmp_set.control.set_temp = bench[1]
+                    self.tmp_set.control.show_temp()
             if mode:
                 self.sens2_initialized = True
             elif self.sens2_initialized:
@@ -123,6 +176,7 @@ class Main():
             )
             print('[MAIN]:NEW=>{}'.format(new_position))
             self.fau.positioning(new_position)
+            self._advance_bench(new_position)
             sleep(config.main.loop_delay)
 
     def calc(self, usr_tmp, current_tmp_1, current_tmp_2=None, two_sensor_mode=False):

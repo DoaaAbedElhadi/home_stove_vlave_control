@@ -26,18 +26,26 @@ PORT = os.environ.get('PYBOARD_SERIAL', '/dev/cu.usbmodem5375395B57312')
 BENCH_MIN = 10
 BENCH_MAX = 40
 # Fake reads and set points that cover the relay cases.
+# The board reads this sequence from sim_temp.txt. Do not rewrite it while main.py runs.
 # sim 8 <= 10: close, both relays on.
 # sim 25, set 40: middle open, then both off.
-# sim 40, set 40: full open, then both off.
-# sim 25, set 40: middle close, then both off.
+# sim 25, set 25: full open, then both off. Set point change.
+# sim 25, set 40: middle close, then both off. Set point change.
 # sim 8: close again, both relays on.
 CASES = [
     {'name': 'close', 'sim': 8, 'set': 40, 'expect': 'close'},
     {'name': 'middle_open', 'sim': 25, 'set': 40, 'expect': 'middle'},
-    {'name': 'full_open', 'sim': 40, 'set': 40, 'expect': 'full'},
+    {'name': 'full_open', 'sim': 25, 'set': 25, 'expect': 'full'},
     {'name': 'middle_close', 'sim': 25, 'set': 40, 'expect': 'middle'},
     {'name': 'close_again', 'sim': 8, 'set': 40, 'expect': 'close'},
 ]
+
+
+def sequence_text():
+    lines = []
+    for case in CASES:
+        lines.append('{} {}'.format(case['sim'], case['set']))
+    return '\n'.join(lines) + '\n'
 # X12 is relay 1, Pin.cpu.C5. X11 is relay 2, Pin.cpu.C4. Both active-low.
 PIN_X12 = 'C5'
 PIN_X11 = 'C4'
@@ -184,10 +192,12 @@ def wait_for(fd, log, timeout_s, check):
     return False, chunk_all
 
 
-def apply_case(board, case):
-    write_text(os.path.join(board, 'sim_temp.txt'), '{}\n'.format(case['sim']))
-    write_text(os.path.join(board, 'set_temp.txt'), '{}\n'.format(case['set']))
-    print('CASE {} sim={} set={}'.format(case['name'], case['sim'], case['set']))
+def write_sequence(board):
+    # Write the full sequence once, before reboot.
+    write_text(os.path.join(board, 'sim_temp.txt'), sequence_text())
+    write_text(os.path.join(board, 'set_temp.txt'), '{}\n'.format(CASES[0]['set']))
+    print('wrote bench sequence')
+    print(sequence_text().rstrip())
 
 
 def restore_production(backup_dir, board, saved_set_temp):
@@ -205,31 +215,37 @@ def restore_production(backup_dir, board, saved_set_temp):
     print('removed sim_temp.txt')
 
 
-def run_cases(fd, board, log):
+def saw_case(text, case):
+    return (
+        'SIM: {}'.format(case['sim']) in text
+        and 'SET: {}'.format(case['set']) in text
+    )
+
+
+def run_cases(fd, log):
     results = []
     for case in CASES:
-        apply_case(board, case)
-        time.sleep(1.5)
+        print('CASE {} sim={} set={}'.format(case['name'], case['sim'], case['set']))
+        ok_step, text_step = wait_for(fd, log, 150, lambda t, c=case: saw_case(t, c))
         if case['expect'] == 'close':
-            ok, text = wait_for(fd, log, 20, saw_close)
+            ok_drive, text_drive = wait_for(fd, log, 20, saw_close)
+            ok = ok_step and ok_drive
+            text = text_step + text_drive
         elif case['expect'] == 'full':
             # Full open can take the remaining travel, then both relays off.
             ok_open, text_open = wait_for(fd, log, 120, saw_open)
-            ok_hold, text_hold = wait_for(fd, log, 20, saw_hold)
-            ok = ok_open and ok_hold
-            text = text_open + text_hold
-            # Hold at least 3 seconds before the next case.
-            time.sleep(3.5)
+            ok_hold, text_hold = wait_for(fd, log, 120, saw_hold)
+            ok = ok_step and ok_open and ok_hold
+            text = text_step + text_open + text_hold
         else:
             # Middle: open or close for the step, then both relays off.
             ok_drive, text_drive = wait_for(
                 fd, log, 120, lambda t: saw_open(t) or saw_close(t)
             )
-            ok_hold, text_hold = wait_for(fd, log, 20, saw_hold)
-            ok = ok_drive and ok_hold
-            text = text_drive + text_hold
-            # Hold at least 3 seconds before the next case.
-            time.sleep(3.5)
+            # The step can take about 52 s. Wait long enough for both relays off.
+            ok_hold, text_hold = wait_for(fd, log, 120, saw_hold)
+            ok = ok_step and ok_drive and ok_hold
+            text = text_step + text_drive + text_hold
         results.append({'name': case['name'], 'ok': ok, 'text': text})
         print('RESULT {} {}'.format(case['name'], 'pass' if ok else 'fail'))
         if not ok:
@@ -252,7 +268,7 @@ def main():
 
     copy_script.copy_to_board(backup_dir, BOARD)
     patch_bench_limits(os.path.join(BOARD, 'config.py'))
-    apply_case(BOARD, CASES[0])
+    write_sequence(BOARD)
 
     fd = open_serial()
     log = []
@@ -262,7 +278,7 @@ def main():
         started, start_text = wait_for(fd, log, 150, lambda t: 'SIM:' in t)
         if not started:
             raise SystemExit('start close did not finish')
-        results = run_cases(fd, BOARD, log)
+        results = run_cases(fd, log)
     finally:
         os.close(fd)
         write_text(log_path, ''.join(log))
