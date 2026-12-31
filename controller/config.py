@@ -45,11 +45,13 @@ config.tmp_set['display_dio'] = 'Y4'
 
 config['temp_sens'] = Config()
 config.temp_sens['fault_data'] = -254
+# History length for the serial print. The display uses the latest sample.
 config.temp_sens['len_array'] = 30
 # MAX6675 conversion takes up to 220 ms. 250 ms leaves a margin.
 # The old value was loop_delay / len_array = 1/30 s. That was too fast:
 # CS went low again before the chip finished a new conversion, so
 # every read returned the same word.
+# 0.25 s is the wait after each read. Do not go back to 1/30 s.
 config.temp_sens['sample_interval'] = 0.25
 config.temp_sens['fault_data_str'] = '----'
 
