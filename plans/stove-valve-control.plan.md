@@ -53,7 +53,8 @@ Working code is in `controller/`. After the lamp power-cycle test, `boot.py` was
 Current status:
 
 - Doaa confirmed production USB is only a power supply, together with the 220V supply. The log is written in that case.
-- USB power alone is not treated as a USB host. A computer using USB serial still skips log writes.
+- USB power alone is not treated as a USB host. A board check with USB power present wrote `/flash/log.txt`. Serial read showed 536 bytes.
+- The Mac USB drive can show a stale `log.txt` size. Read the log over serial if the drive still shows 0.
 - After the LED lamp test with USB disconnected, `boot.py` was good. `main.py` was truncated to 5120 bytes. That size is 10 flash blocks. The short file was a prefix of the full file. The exact event is still not proven.
 - A later copy with no free space left `main.py` at 0 bytes. Copy now checks free space before a write. It does not remove the old file first.
 - On boot, `boot.py` restores a short `main.py` from `main.ok` when a computer is not using USB serial. USB power alone still allows that restore. If a computer is using USB serial, it refuses to run the short file.

@@ -40,13 +40,14 @@ What changed:
 - Copy keeps `main.ok`, `log.txt`, `set_temp.txt`, and `boot.py`.
 - Cause check: `python3 scripts/check_main_cut_cause.py LOG_PATH`.
 - Board restore test: `python3 scripts/test_main_restore_on_board.py BACKUP_DIR LOG_PATH`.
-- Unit tests: 190 passed on commit `abdb1c7b871dc6e405c413d99a8402e5ec7ccf1c`.
-- After restore, board files matched the repo. `main.py` is 9423 bytes. `boot.py` is 3960 bytes. `main.ok` is 9423 bytes.
-- Controller ran. SET 61. Sensors about 25 and 23. Target 0. Both relays on.
-- Sensor 2 printed 0 once on the first sample after reboot, then 22 and 23. Record only.
-- The iMac was using USB serial during this check, so `log.txt` stayed empty. Production USB power still writes the log.
-- Free space after restore: used 89600, free 8192, total 97792.
-- Backup before serial restore: `/Users/tahamassalha/stove_valve/recovered-pyboard/before-short-main-serial-restore-2026-12-31/`
+- Unit tests: 190 passed on commit `77b9ce900e6a7832ecdb7ef376c30c364e21efdb`.
+- After copy, board files matched the repo. `main.py` is 9423 bytes. `boot.py` is 3960 bytes. `main.ok` is 9423 bytes.
+- Controller ran. SET 61. Sensors about 26 and 23. Target 0. Both relays on.
+- USB power was present. `USB_VBUS` was 1. The log wrote anyway.
+- Serial read of `/flash/log.txt`: 536 bytes. Lines had `why=boot` and `why=change`, set 61, sensors, target 0, both relays on.
+- After those writes, serial free space was 7168 bytes. The log stayed under 4096 bytes.
+- The Mac USB drive can show a stale `log.txt` size. Read the log over serial if the drive still shows 0.
+- Backup before this copy: `/Users/tahamassalha/stove_valve/recovered-pyboard/before-usb-power-log-reserve-copy-2026-12-31/`
 - After a power cycle, run `python3 scripts/check_board_files.py`. If `main.py` is short, back up, then copy or restore over serial.
 
 How Doaa reads the log later:
@@ -66,7 +67,7 @@ Pins stay the same:
 - Mode: `X1`.
 - Plus button: `Y12` and `5V`. Minus button: `Y11` and `5V`.
 
-How to test: `python3 scripts/run_unit_tests.py`. Measure space with `python3 scripts/check_board_space.py LOG_PATH`. After a board copy, run `python3 scripts/check_board_files.py LOG_PATH` and `python3 scripts/check_board_limits.py LOG_PATH`. Check a short file with `python3 scripts/check_main_cut_cause.py LOG_PATH`. `main.py` should print `SET` and sensor lines. Then run `python3 scripts/read_board_log.py`. With USB used only as power, `log.txt` should show set, both sensors, target, relay states, and `why=`. If the iMac is using USB, the log may stay as it was, because a USB host still skips writes. After a live run, bring the board back, plug USB, and read `log.txt`. Eject the board drive before unplugging USB. This is not a calibration.
+How to test: `python3 scripts/run_unit_tests.py`. Measure space with `python3 scripts/check_board_space.py LOG_PATH`. After a board copy, run `python3 scripts/check_board_files.py LOG_PATH` and `python3 scripts/check_board_limits.py LOG_PATH`. Check a short file with `python3 scripts/check_main_cut_cause.py LOG_PATH`. `main.py` should print `SET` and sensor lines. Then run `python3 scripts/read_board_log.py`. With USB used only as power, `log.txt` should show set, both sensors, target, relay states, and `why=`. If the Mac drive still shows `log.txt` as 0, read the file over serial. After a live run, bring the board back, plug USB, and read `log.txt`. Eject the board drive before unplugging USB. This is not a calibration.
 
 Earlier current-status notes stay below.
 

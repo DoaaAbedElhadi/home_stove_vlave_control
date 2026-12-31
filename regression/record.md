@@ -15,8 +15,10 @@ Result: 190 tests, all passed.
 
 Code and tests commit: `77b9ce900e6a7832ecdb7ef376c30c364e21efdb`
 
-Board check after this reserve change: pending copy.
-The earlier board run printed `LOG: flash low` because free space was 8192 and the reserve was 8192.
+Board check after copy: files matched the repo. `main.py` ran.
+SET 61. Sensors about 26 and 23. Target 0. Both relays on.
+USB power was present. Serial read of `log.txt` was 536 bytes, with `why=boot` and `why=change`.
+The Mac USB drive still showed `log.txt` as 0. Read the log over serial if that happens.
 
 ## Test map
 
