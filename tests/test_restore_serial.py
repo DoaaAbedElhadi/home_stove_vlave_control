@@ -25,7 +25,8 @@ class RestoreSerialTest(unittest.TestCase):
         text = open(path).read()
         self.assertIn("pyb.usb_mode('VCP')", text)
         self.assertIn("pyb.usb_mode('VCP+MSC')", text)
-        self.assertIn('Does not format the board', text)
+        self.assertIn('Formats the flash only when a needed file cannot be read', text)
+        self.assertIn('os.VfsFat.mkfs', text)
         self.assertGreaterEqual(restore.CHUNK, 64)
 
 

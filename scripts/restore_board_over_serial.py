@@ -3,7 +3,8 @@
 # Use this when the PYBOARD USB drive is hung or a board file cannot be read.
 # Turns USB drive mode off, writes the known files, then turns the drive back on.
 # Keeps set_temp.txt and log.txt when those files can still be read.
-# Does not format the board. Does not copy recovered-pyboard/.
+# Formats the flash only when a needed file cannot be read.
+# Does not copy recovered-pyboard/.
 
 import os
 import sys
@@ -98,9 +99,59 @@ def write_file_raw(fd, dest_name, src_path, log):
     print('wrote {} {}'.format(dest_name, file_sha256(src_path)))
 
 
+def filesystem_needs_format(fd, log):
+    # True when boot.py is empty or a needed file gives EIO.
+    try:
+        text = raw_exec(fd, "print(len(open('boot.py','rb').read()))", log)
+    except SystemExit:
+        return True
+    if '\n0\r' in text or text.strip().endswith('0'):
+        # raw REPL output looks like OK0\x04\x04>
+        if 'OK0' in text.replace('\r', '').replace('\n', ''):
+            return True
+    for name in ('tm1637.py', 'main.py', 'temp_sens.py'):
+        try:
+            raw_exec(fd, "print(len(open(%r,'rb').read()))" % name, log)
+        except SystemExit:
+            return True
+    return False
+
+
+def save_text_file(fd, name, log):
+    try:
+        text = raw_exec(fd, "print(open(%r).read())" % name, log)
+    except SystemExit:
+        return None
+    # raw REPL wraps output as OK<payload>\x04\x04>
+    start = text.find('OK')
+    end = text.find('\x04')
+    if start < 0 or end < 0:
+        return None
+    return text[start + 2:end]
+
+
+def format_flash(fd, log):
+    print('formatting flash')
+    raw_exec(fd, 'import os, pyb', log)
+    try:
+        raw_exec(fd, "os.umount('/flash')", log)
+    except SystemExit:
+        try:
+            raw_exec(fd, "os.umount('/')", log)
+        except SystemExit:
+            pass
+    raw_exec(fd, 'flash=pyb.Flash(start=0)', log, timeout_s=12)
+    raw_exec(fd, 'os.VfsFat.mkfs(flash)', log, timeout_s=20)
+    raw_exec(fd, "os.mount(flash, '/flash')", log)
+    raw_exec(fd, "os.chdir('/flash')", log)
+    raw_exec(fd, 'print(os.listdir())', log)
+
+
 def restore_over_serial(log_path=None):
     log = []
     fd = bench.open_serial(PORT)
+    saved_set = None
+    saved_log = None
     try:
         reach_repl(fd, log)
         # Drop MSC so the hung USB drive can release, then write from the board.
@@ -108,10 +159,14 @@ def restore_over_serial(log_path=None):
         time.sleep(0.2)
         log.append(bench.serial_read(fd, 0.4))
         bench.serial_write(fd, b"pyb.usb_mode('VCP')\r")
-        time.sleep(1.0)
+        time.sleep(1.5)
         log.append(bench.serial_read(fd, 1.0))
         enter_raw(fd, log)
         raw_exec(fd, 'import os', log)
+        saved_set = save_text_file(fd, 'set_temp.txt', log)
+        saved_log = save_text_file(fd, 'log.txt', log)
+        if filesystem_needs_format(fd, log):
+            format_flash(fd, log)
         raw_exec(fd, 'print(os.listdir())', log)
         write_file_raw(fd, 'boot.py', BOOT, log)
         for name in copy_script.FILES:
@@ -129,6 +184,18 @@ def restore_over_serial(log_path=None):
             log,
             timeout_s=12,
         )
+        if saved_set:
+            raw_exec(fd, "f=open('set_temp.txt','w')", log)
+            raw_exec(fd, 'f.write(%r)' % saved_set, log)
+            raw_exec(fd, 'f.close()', log)
+        else:
+            raw_exec(fd, "f=open('set_temp.txt','w')", log)
+            raw_exec(fd, "f.write('61\\n')", log)
+            raw_exec(fd, 'f.close()', log)
+        if saved_log:
+            raw_exec(fd, "f=open('log.txt','w')", log)
+            raw_exec(fd, 'f.write(%r)' % saved_log, log)
+            raw_exec(fd, 'f.close()', log)
         raw_exec(fd, 'os.sync()', log)
         raw_exec(fd, "print('boot', len(open('boot.py','rb').read()))", log)
         raw_exec(fd, "print('main', len(open('main.py','rb').read()))", log)
