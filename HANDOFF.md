@@ -4,6 +4,35 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
+Doaa asked to set the lower limit to 40. She will take the board to run with the system.
+
+Working `controller/config.py` now uses lower limit 40. High limit stays 99. Set temperature stays between 40 and 99. Default set temperature stays 75.
+
+The valve rule uses that lower limit. At or below 40 the valve is closed. At or above the set temperature the valve is fully open. Between 40 and the set temperature it opens in proportion.
+
+LO blinks when the set temperature tries to go below 40, then returns to 40. HI still returns to 99.
+
+The formula note is in `docs/valve-step-time.md`. Low 40 is now the live board lower limit.
+
+Copy uses `python3 scripts/copy_controller_to_pyboard.py BACKUP_DIR`.
+Tests use `python3 scripts/run_unit_tests.py`.
+Board check uses `python3 scripts/check_board_limits.py LOG_PATH`.
+
+Pins stay the same:
+
+- Relays: `X12` and `X11`. Both active-low.
+- Sensor 1: chip select `X5`, SO `X7`, SCK `X6`, SPI(1). Display CLK `Y1`, DIO `Y2`.
+- Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`, SPI(2). Display CLK `X9`, DIO `X10`.
+- Set display: clock `Y3`, data `Y4`.
+- Mode: `X1`.
+- Plus button: `Y12` and `5V`. Minus button: `Y11` and `5V`.
+
+How to test: `python3 scripts/run_unit_tests.py`. After the board copy, run `python3 scripts/check_board_limits.py LOG_PATH`. The board config should show lower limit 40 and high limit 99. `main.py` should be running. The green display should show the saved set temperature. Try minus until 40. One more minus should blink LO and return to 40. Water at or below 40 should keep the valve closed. Water between 40 and the set temperature should open the valve in part. This is not a calibration. Doaa still needs to run the board with the system.
+
+Board copy on 2026-12-31 after commit `b5dd3fb427b04b28a7c16cd9e77a1afb296a1f4b`. Backup: `/Users/tahamassalha/stove_valve/recovered-pyboard/before-lower-limit-40/`. Copy used `python3 scripts/copy_controller_to_pyboard.py`. Read-back hashes matched. The board kept only the controller modules, `boot.py`, and `set_temp.txt`. Board `config.py` shows lower limit 40 and high limit 99. Saved `set_temp.txt` is 60. Soft reboot ran the new `main.py`. Start close used both relays on, then both relays off. After start close, sensor 1 was 28, sensor 2 was 32, serial `SET: 61`, `NEW=>0`, and both close relays stayed on. That matches target 0 below the lower limit 40. `main.py` was left running. Check script: `python3 scripts/check_board_limits.py`. Unit tests: 142 passed. This serial watch saw pin lines only. It did not watch relay clicks or valve motion. The valve was not connected to mains by this step. No temperature offset. The live serial set value 61 and the saved file 60 did not match. Doaa should look at the green display.
+
+Earlier formula-note notes stay below.
+
 Doaa asked to save the valve step time formula in the docs, so it is easy to refer to later.
 
 The formula note is in `docs/valve-step-time.md`.
@@ -18,11 +47,11 @@ position = (measured_temp - low_temp) / (set_temp - low_temp) * open_travel_time
 - Example: low 40 and set 55 gives `105 / 15 = 7` seconds per degree
 - At the low temperature the valve is closed
 - At the set temperature the valve is fully open
-- The live board low is still 55 unless it is changed
+- The live board lower limit is now 40. High limit stays 99.
 
-The example with low 40 is only a formula example. It is not the live board low.
+Low 40 is now the live board lower limit.
 
-This step writes docs only. Valve code was not changed. Nothing was written to the pyboard. The valve was not run.
+That earlier step wrote the formula note. This later step set the live lower limit to 40.
 
 Pins stay the same:
 
@@ -33,7 +62,7 @@ Pins stay the same:
 - Mode: `X1`.
 - Plus button: `Y12` and `5V`. Minus button: `Y11` and `5V`.
 
-How to test: read `docs/valve-step-time.md`. Check the formula, the 105 second travel times, and the example `105 / 15 = 7`. The live board low is still 55. Computer tests, if needed: `python3 scripts/run_unit_tests.py`. This is not a calibration. Do not treat this docs step as a board release.
+How to test: read `docs/valve-step-time.md`. Check the formula, the 105 second travel times, and the example `105 / 15 = 7`. The live board lower limit is now 40. Computer tests: `python3 scripts/run_unit_tests.py`. This is not a calibration.
 
 Earlier clean-copy notes stay below.
 
@@ -213,7 +242,7 @@ Code uses display 1 for sensor 1 and display 2 for sensor 2. That matches the li
 
 Green display layout:
 
-- Digits 1 and 2: set temperature, 55 to 99
+- Digits 1 and 2: set temperature, 40 to 99
 - Digit 3: off
 - Digit 4, rightmost: `1` for one sensor, `2` for two sensors
 
@@ -226,12 +255,12 @@ Displays should stay steady. They should not flash on each refresh.
 - A press joins the pin to `5V`, so the code treats a high pin as pressed
 - Hold a button to keep changing the set temperature
 - Display 3: clock `Y3`, data `Y4`. This is the set temperature display
-- Set temp stays between 55 and 99
+- Set temp stays between 40 and 99
 - Last set point is saved in `set_temp.txt` and read on start
 - Empty file: start at 75 and blink 3 times
 - Show the set temperature normally
 - Above 99: blink HI 3 times, with 0.5 seconds between each blink, and return to 99
-- Below 55: blink LO 3 times, with 0.5 seconds between each blink, and return to 55
+- Below 40: blink LO 3 times, with 0.5 seconds between each blink, and return to 40
 - HI and LO blink only when a limit is hit
 
 ## Mode switch
@@ -258,13 +287,13 @@ position = (measured_temp - low_temp) / (set_temp - low_temp) * open_travel_time
 - Example: low 40 and set 55 gives `105 / 15 = 7` seconds per degree
 - At the low temperature the valve is closed
 - At the set temperature the valve is fully open
-- The live board low is still 55 unless it is changed
+- The live board lower limit is 40. High limit stays 99.
 
 - The valve acts from the set temperature and the lower limit
-- At or below 55: position 0, closed
+- At or below 40: position 0, closed
 - At or above the set temperature: position `open_travel_time`, open
-- Between 55 and the set temperature: `open_part = (measured_temp - 55) / (set_temp - 55)`, then times `open_travel_time`
-- Set temperature stays between 55 and 99. High limit 99 still caps the set
+- Between 40 and the set temperature: `open_part = (measured_temp - 40) / (set_temp - 40)`, then times `open_travel_time`
+- Set temperature stays between 40 and 99. High limit 99 still caps the set
 - Clamp the target between 0 and full travel
 - Open uses `open_travel_time`. Close uses `close_travel_time`. Both are 105 from Doaa's measurement
 - Target 0: both relays on. Keep closing with no time limit until a new target is needed
@@ -407,7 +436,7 @@ Still in `recovered-pyboard/`:
 
 ## How to test
 
-The full-open hold fix is in `controller/`. The clean copy script is in `scripts/copy_controller_to_pyboard.py`. After the board copy, watch the relay serial lines. Below 55, both close relays stay on. A middle target should open or close, then both relays off, then wait 3 seconds. At 100%, after the open travel, both relays should turn off. Changing the set temperature should change the valve target. After the copy, the board should keep only the controller modules, `boot.py`, and `set_temp.txt`. Do not connect the valve to mains if that is unsafe. This is not a calibration.
+The lower limit is 40. The high limit is 99. The clean copy script is in `scripts/copy_controller_to_pyboard.py`. After the board copy, run `python3 scripts/check_board_limits.py LOG_PATH`. Watch the relay serial lines. At or below 40, both close relays stay on. A middle target should open or close, then both relays off, then wait 3 seconds. At 100%, after the open travel, both relays should turn off. Changing the set temperature should change the valve target. After the copy, the board should keep only the controller modules, `boot.py`, and `set_temp.txt`. Do not connect the valve to mains if that is unsafe. This is not a calibration.
 
 Computer tests, no pyboard:
 
@@ -415,7 +444,7 @@ Computer tests, no pyboard:
 python3 scripts/run_unit_tests.py
 ```
 
-That checks endless close at target 0, full open then both relays off, middle timed steps, close both relays on, open one relay on and one off, hold both relays off, a 3 second hold before the next move, the valve target from the set temperature and the lower limit, the clean copy script, steady display writes, HI and LO order, the 3-state mode hold, HI and LO blink 3 times with 0.5 seconds between blinks, return to 99 or 55, the green display layout, the button swap, hold-to-repeat, both sensor display start values, the valve proportion, the clamp, that a stopped sensor read thread cannot freeze the last temperature, that a sensor read waits for the MAX6675 conversion, and that the shown temperature follows the latest valid sample. It does not use the pyboard.
+That checks endless close at target 0, full open then both relays off, middle timed steps, close both relays on, open one relay on and one off, hold both relays off, a 3 second hold before the next move, the valve target from the set temperature and the lower limit 40, the clean copy script, the board limit check helpers, steady display writes, HI and LO order, the 3-state mode hold, HI and LO blink 3 times with 0.5 seconds between blinks, return to 99 or 40, the green display layout, the button swap, hold-to-repeat, both sensor display start values, the valve proportion, the clamp, that a stopped sensor read thread cannot freeze the last temperature, that a sensor read waits for the MAX6675 conversion, and that the shown temperature follows the latest valid sample. It does not use the pyboard.
 
 The regression map is in `regression/record.md`.
 
@@ -430,13 +459,13 @@ When a later session is allowed to copy files to the board:
 7. Top green display: two digit set temp, third digit off, rightmost digit `1` or `2`. The set temperature should show normally. If `set_temp.txt` is empty, it should start at 75 and blink 3 times.
 8. Press plus (`Y12`) and minus (`Y11`). Plus should increase. Minus should decrease. Hold should keep changing the value.
 9. Try to go above 99. Display 3 should show the set temperature, blink HI 3 times, with 0.5 seconds between each blink, and return to 99.
-10. Try to go below 55. Display 3 should show the set temperature, blink LO 3 times, with 0.5 seconds between each blink, and return to 55.
+10. Try to go below 40. Display 3 should show the set temperature, blink LO 3 times, with 0.5 seconds between each blink, and return to 40.
 11. Mode switch: put it on 1. Mode should stay 1. Put it on 2. Mode should stay 2. Put it in the middle. Mode should keep the latest stable mode. If the board starts with the switch in the middle, mode should be 1.
 12. Switch to 2-sensor mode, then back to 1-sensor mode. The bottom display should not stay on a wrong leftover `----`.
 13. Room temp near 25 should keep the valve target at 0, not a negative number. The close drive should stay on until the target changes. Temperature reads should continue.
 14. If the target becomes 100%, the valve should open for the remaining travel, then both relays should turn off. Do not leave the open drive on.
 15. A middle target should stop the end drive and use a timed step. Then both relays should turn off. Wait 3 seconds before the next position change.
-15a. Change the set temperature. The valve target should change. Below 55 the target should stay 0.
+15a. Change the set temperature. The valve target should change. At or below 40 the target should stay 0.
 16. Use room temperature, or cold or hot water that Doaa brings.
 17. Check the water temperature with the other thermometer. Doaa named that thermometer `c_sens`.
 18. Earlier readings: other thermometers 21.6, 22.6, 23. Sensor 1 showed 26. Sensor 2 showed 25. Do not treat that as a calibration.

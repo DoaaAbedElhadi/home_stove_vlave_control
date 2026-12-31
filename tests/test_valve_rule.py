@@ -14,10 +14,10 @@ from valve_rule import clamp_position, proportion_position, target_position
 
 
 class ValveRuleTest(unittest.TestCase):
-    def test_at_or_below_55_is_closed(self):
-        self.assertEqual(proportion_position(55, set_temp=75), 0)
+    def test_at_or_below_40_is_closed(self):
+        self.assertEqual(proportion_position(40, set_temp=75), 0)
         self.assertEqual(proportion_position(25, set_temp=75), 0)
-        self.assertEqual(proportion_position(54, set_temp=75), 0)
+        self.assertEqual(proportion_position(39, set_temp=75), 0)
 
     def test_at_or_above_set_temp_is_full_open(self):
         self.assertEqual(
@@ -38,28 +38,32 @@ class ValveRuleTest(unittest.TestCase):
         )
 
     def test_between_lower_limit_and_set_temp_opens_in_proportion(self):
-        # Set temp 75. (65 - 55) / (75 - 55) * 105 = 52.5
-        self.assertEqual(proportion_position(65, set_temp=75), 52.5)
-        # (60 - 55) / (75 - 55) * 105 = 26.25
-        self.assertEqual(proportion_position(60, set_temp=75), 26.25)
+        # Set temp 75. (65 - 40) / (75 - 40) * 105 = 75
+        self.assertEqual(proportion_position(65, set_temp=75), 75)
+        # (54 - 40) / (75 - 40) * 105 = 42
+        self.assertEqual(proportion_position(54, set_temp=75), 42)
+        # 54 is above the new lower limit 40, so the valve is no longer closed.
+        self.assertGreater(proportion_position(54, set_temp=75), 0)
 
-    def test_between_55_and_99_opens_in_proportion_when_set_temp_is_99(self):
-        # (77 - 55) / (99 - 55) * 105 = 52.5
-        self.assertEqual(proportion_position(77, set_temp=99), 52.5)
-        # Midpoint 77 is halfway. 66 is a quarter of the way from 55 to 99.
-        self.assertEqual(proportion_position(66, set_temp=99), 26.25)
+    def test_between_40_and_99_opens_in_proportion_when_set_temp_is_99(self):
+        # (70 - 40) / (99 - 40) * 105 = 53.389830508474574
+        self.assertEqual(proportion_position(70, set_temp=99), 53.389830508474574)
+        # (55 - 40) / (99 - 40) * 105 = 26.694915254237287
+        self.assertEqual(proportion_position(55, set_temp=99), 26.694915254237287)
 
     def test_set_temp_changes_the_valve_target(self):
         # Same measured temp, two set temps, two targets.
         low_set = target_position(65, 75, current_position=0, two_sensor_mode=False)
         high_set = target_position(65, 99, current_position=0, two_sensor_mode=False)
-        self.assertEqual(low_set, 52.5)
-        self.assertEqual(high_set, 23.863636363636363)
+        self.assertEqual(low_set, 75)
+        self.assertEqual(high_set, 44.49152542372881)
         self.assertNotEqual(low_set, high_set)
 
     def test_lower_limit_closes_even_if_set_temp_is_high(self):
-        target = target_position(50, 90, current_position=0, two_sensor_mode=False)
+        target = target_position(40, 90, current_position=0, two_sensor_mode=False)
         self.assertEqual(target, 0)
+        below = target_position(35, 90, current_position=0, two_sensor_mode=False)
+        self.assertEqual(below, 0)
 
     def test_clamp_keeps_target_between_0_and_full_travel(self):
         self.assertEqual(clamp_position(-119.3182), 0)
@@ -77,13 +81,13 @@ class ValveRuleTest(unittest.TestCase):
     def test_mode_1_uses_sensor_1(self):
         self.assertEqual(
             target_position(65, 75, sensor_2=90, current_position=0, two_sensor_mode=False),
-            52.5,
+            75,
         )
 
     def test_two_sensor_open_valve_uses_sensor_1(self):
         self.assertEqual(
             target_position(65, 75, sensor_2=90, current_position=10, two_sensor_mode=True),
-            52.5,
+            75,
         )
 
     def test_two_sensor_closed_opens_when_sensor_2_reaches_set_temp(self):

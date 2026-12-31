@@ -19,9 +19,9 @@ config.main['max_tmp_diff'] = 5
 
 config['tmp_set'] = Config()
 config.tmp_set['max'] = 99
-config.tmp_set['min'] = 55
+config.tmp_set['min'] = 40
 config.tmp_set['default'] = 75
-# Old warning limits 255 and -254 conflict with set temp 55 to 99.
+# Old warning limits 255 and -254 conflict with set temp 40 to 99.
 # Set temp now uses min and max. Keep the blink count from recovered config.
 # HI and LO blink 3 times. 0.5 seconds is the gap between each blink.
 config.tmp_set['wrn_blk_times'] = 3
@@ -39,7 +39,7 @@ config.tmp_set['minus_pin'] = 'Y11'
 config.tmp_set['hold_delay'] = 0.6
 config.tmp_set['hold_repeat'] = 0.2
 # Display 3 shows the set temperature. Clock Y3, data Y4.
-# Two digits for 55 to 99. Third digit off. Rightmost digit is the mode.
+# Two digits for 40 to 99. Third digit off. Rightmost digit is the mode.
 config.tmp_set['display_clk'] = 'Y3'
 config.tmp_set['display_dio'] = 'Y4'
 

@@ -1,9 +1,9 @@
 # Timed valve rule for the stove controller.
 # The valve acts from the set temperature and the lower limit.
-# At or below the lower limit 55: closed, position 0.
+# At or below the lower limit 40: closed, position 0.
 # At or above the set temperature: open, full travel.
 # Between the lower limit and the set temperature: open in proportion.
-# Set temperature stays between 55 and 99. High limit 99 still caps the set.
+# Set temperature stays between 40 and 99. High limit 99 still caps the set.
 # Target stays between 0 and full travel. Do not leave a negative target.
 #
 # Two-sensor order:

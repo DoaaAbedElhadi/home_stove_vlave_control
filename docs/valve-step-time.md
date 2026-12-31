@@ -30,6 +30,8 @@ Low 40 and set 55 gives `105 / 15 = 7` seconds per degree.
 
 ## Live board
 
-The live board low is still 55 unless it is changed.
+The live board lower limit is 40. The high limit is 99.
 
-The example with low 40 is only a formula example. It is not the live board low.
+The set temperature stays between 40 and 99.
+
+Low 40 is now the live board lower limit. The example with low 40 and set 55 is the live formula.

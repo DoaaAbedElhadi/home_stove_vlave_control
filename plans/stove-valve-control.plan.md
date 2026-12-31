@@ -1,6 +1,6 @@
 ---
 name: Stove valve control
-overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves for middle positions. Working code is in controller/. The valve acts from the set temperature and the lower limit 55. Close both relays on. Open one relay on and one off. After a middle step both relays off, then hold 3 seconds. Valve 0% keeps both relays on. Valve 100% opens for the remaining travel, then both relays off. Doaa corrected the end positions. Copy only the needed controller files. Remove unused pyboard files. Use the fixed copy script and the fixed test script. No temperature offset. Calibration still pending. Live valve install test is still pending.
+overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves for middle positions. Working code is in controller/. The valve acts from the set temperature and the lower limit 40. High limit stays 99. Close both relays on. Open one relay on and one off. After a middle step both relays off, then hold 3 seconds. Valve 0% keeps both relays on. Valve 100% opens for the remaining travel, then both relays off. Doaa corrected the end positions. Copy only the needed controller files. Remove unused pyboard files. Use the fixed copy script and the fixed test script. No temperature offset. Calibration still pending. Live valve install test is still pending.
 todos:
   - id: restore-boot
     content: boot.py is on the board. The reset already happened on 2026-12-30. New boot.py ran. main.py failed because tmp_set.py is missing. The valve did not start.
@@ -24,10 +24,10 @@ todos:
     content: Doaa said 105 seconds was her real measurement. Config has open_travel_time and close_travel_time, both 105. A later live check can still update those two config values. Datasheet times and label times stay stated times.
     status: completed
   - id: set-temps
-    content: Doaa confirmed the lower limit stays 55 and the high limit stays 99. Set temperature stays between 55 and 99. Display and mode fix is on the board. main.py is running. Doaa still needs to confirm displays stay steady, HI/LO order, and middle switch holds last mode.
+    content: Doaa set the lower limit to 40. High limit stays 99. Set temperature stays between 40 and 99. Display and mode fix is on the board. main.py is running. Doaa still needs to confirm displays stay steady, HI/LO order, and middle switch holds last mode.
     status: completed
   - id: write-rule
-    content: Timed valve rule now uses the set temperature and the lower limit 55. At or below 55 closed. At or above the set temperature open. Between those, open in proportion. Live valve install test is still pending.
+    content: Timed valve rule now uses the set temperature and the lower limit 40. At or below 40 closed. At or above the set temperature open. Between those, open in proportion. Live valve install test is still pending.
     status: in_progress
   - id: endless-end-moves
     content: Valve 0% keeps both relays on. Valve 100% opens for the remaining travel, then both relays off. Middle positions use timed steps, then both relays off, then a 3 second hold. Live valve install test is still pending.
@@ -42,7 +42,7 @@ todos:
 
 # Stove valve control
 
-Working code is in `controller/`. This step keeps the pyboard storage clean. Copy only the controller modules. Keep `boot.py` and `set_temp.txt`. Remove unused files. Use `python3 scripts/copy_controller_to_pyboard.py BACKUP_DIR` for the copy. Use `python3 scripts/run_unit_tests.py` for tests. Valve 0% means both relays on. Valve 100% means both relays off. Limits stay 55 and 99. Travel stays 105 s. No temperature offset.
+Working code is in `controller/`. This step sets the lower limit to 40. High limit stays 99. Copy only the controller modules. Keep `boot.py` and `set_temp.txt`. Remove unused files. Use `python3 scripts/copy_controller_to_pyboard.py BACKUP_DIR` for the copy. Use `python3 scripts/run_unit_tests.py` for tests. Use `python3 scripts/check_board_limits.py LOG_PATH` to confirm the board. Valve 0% means both relays on. Valve 100% means both relays off. Lower limit is 40. High limit is 99. Travel stays 105 s. No temperature offset.
 
 ## Plan rules
 
@@ -60,10 +60,10 @@ Working code is in `controller/`. This step keeps the pyboard storage clean. Cop
 - X8 and Y8 are not used. Sensor reads use chip select, clock, and data in only.
 - Sensor zero stays pending. That test was not run. Calibration stays pending. Doaa named the other thermometer `c_sens`. Cold-water readings are recorded. The later reading `c_sens` 13.8, sensor 1 17, sensor 2 16 is also recorded. Live readings after the freeze fix and the faster display change are recorded. Displays followed `c_sens` up and down. Gap is not constant. They are not a calibration fix.
 - The button test is partly done. Doaa found issues. The swap and hold-to-repeat were written. The plan has no later button retest result. Board retest is still pending.
-- The timed valve rule is written in `controller/valve_rule.py`. It now uses the set temperature and the lower limit 55. Live valve install test is still pending.
+- The timed valve rule is written in `controller/valve_rule.py`. It now uses the set temperature and the lower limit 40. Live valve install test is still pending.
 - Display and mode fix is on the board. `main.py` is running. Doaa still needs to confirm displays stay steady, HI/LO order, and middle switch holds last mode.
-- Doaa said LO was not seen blinking. Working code now blinks HI and LO 3 times, with 0.5 seconds between each blink, then returns to 99 or 55.
-- The green set-temp display shows two digits for 55 to 99. The third digit stays off. The rightmost digit shows 1 for one sensor and 2 for two sensors. Sensor displays still show temperatures.
+- Doaa said LO was not seen blinking. Working code now blinks HI and LO 3 times, with 0.5 seconds between each blink, then returns to 99 or 40.
+- The green set-temp display shows two digits for 40 to 99. The third digit stays off. The rightmost digit shows 1 for one sensor and 2 for two sensors. Sensor displays still show temperatures.
 - Doaa corrected the end positions. Valve 0% means both relays on. Valve 100% means both relays off. Working `controller/faucet.py` keeps both relays on at 0%. At 100% it opens for the remaining travel, then both relays off. Middle positions use timed steps, then both relays off, then a 3 second hold.
 
 ## What we recovered
@@ -82,7 +82,7 @@ Copies are in `/Users/tahamassalha/stove_valve/recovered-pyboard/` and in the Gi
 - Old comments call sensor 1 the upper sensor and sensor 2 the lower sensor. Doaa says sensor 1 is on the upper hot outlet tube.
 - The valve is moved by two relay pins, `X12` and `X11`, in `faucet.py`. Both are active-low. In the code, `fau` means the valve.
 - Old travel time in recovered `config.py` is 105 seconds (`1 * 60 + 45`). Old code uses that one 105 second time for open and close. Doaa said 105 seconds was her real measurement. Working `controller/config.py` has `open_travel_time` and `close_travel_time`, both 105. A later live check can still update those two config values.
-- Old `config.py` used 55 as the cold lower limit and 99 as the hot limit. Doaa confirmed those numbers stay: lower limit 55, high limit 99.
+- Old `config.py` used 55 as the cold lower limit and 99 as the hot limit. Doaa later set the lower limit to 40. High limit stays 99.
 
 ## Pin and wiring map
 
@@ -167,7 +167,7 @@ Doaa asked what SPI is used for.
 - Earlier note said blue is inlet, green is set temp, red is outlet. The live check found no blue display.
 - Recovered code does not name colors. Recovered code does not name display 3.
 - Working `controller/tmp_set.py` uses display 3 for the set temperature: clock `Y3`, data `Y4`.
-- Green display layout: two digits for set temp 55 to 99, third digit off, rightmost digit 1 or 2 for the mode from pin `X1`.
+- Green display layout: two digits for set temp 40 to 99, third digit off, rightmost digit 1 or 2 for the mode from pin `X1`.
 - Sensor displays still show temperatures.
 - Doaa tested the board. All 3 displays kept blinking for a very short time. Working code now keeps the displays steady. A refresh does not blank first.
 - Display and mode fix is on the board. `main.py` is running. After that copy, sensor 1 read 25 and sensor 2 read 24. Later recorded reading: sensor 1 17, sensor 2 16. Doaa still needs to confirm displays stay steady.
@@ -285,16 +285,16 @@ Doaa thinks the sensors may need calibration. That is a thought to check. It is 
 Doaa answered these set-temp rules.
 
 - The low setting is the lower limit.
-- The lower limit stays 55. Doaa confirmed that number.
+- The lower limit is 40. Doaa asked to set it to 40.
 - The high limit stays 99. Doaa confirmed that number.
-- The set temperature is between the lower limit and the high limit. That means between 55 and 99.
+- The set temperature is between the lower limit and the high limit. That means between 40 and 99.
 - The plus and minus buttons set the set temperature.
 - Save the last set temperature in `set_temp.txt`. Read that file on start.
 - Doaa named the save file `set_temp.txt`.
 - Old `config.py` named that file `last_tmp.txt`. Recovered `last_tmp.txt` is empty. `last_tmp.txt` is not the new file name.
 - If the file is empty, the initial set temp is 75, and blink 3 times.
 - If trying to go above the high limit, blink HI 3 times and return to the high limit. The high limit is 99.
-- If the set temperature tries to go below the lower limit, blink LO 3 times and return to the lower limit. The lower limit is 55. Doaa confirmed this LO rule is exactly like the high temp rule.
+- If the set temperature tries to go below the lower limit, blink LO 3 times and return to the lower limit. The lower limit is 40. Doaa confirmed this LO rule is exactly like the high temp rule.
 - Doaa said LO was not seen blinking. Working code now uses 0.5 seconds between each HI or LO blink. Recovered `tm1637.py` is unchanged.
 - Doaa later tested the board. HI and LO blinked at the limits, but HI/LO and the set temperature were swapped in order. Working code now shows the set temperature normally. HI or LO blinks only when a limit is hit, 3 times, 0.5 seconds apart, then returns to the set temperature.
 - All 3 displays kept blinking for a very short time. Working `tm1637.py` `show()` writes all 4 digits and does not blank first, so the displays stay steady. `show('')` still clears, so a real blink can be seen.
@@ -312,11 +312,11 @@ The stove heats water for the floor tubes. Cold water from the floor goes to a p
 
 New rule, using measured temperature, the set temperature, and the lower limit:
 
-- At or below the lower limit 55: valve 0%.
+- At or below the lower limit 40: valve 0%.
 - At or above the set temperature: valve 100%.
 - Between the lower limit and the set temperature: open in proportion.
 
-The lower limit is 55. The high limit is 99. The set temperature stays between 55 and 99. The valve acts from the set temperature and the lower limit.
+The lower limit is 40. The high limit is 99. The set temperature stays between 40 and 99. The valve acts from the set temperature and the lower limit.
 
 Example of the proportion, with names only:
 
@@ -324,7 +324,7 @@ Example of the proportion, with names only:
 
 Then turn that part into a timed valve position. Doaa said 105 seconds was her real measurement. Working config uses `open_travel_time` 105 and `close_travel_time` 105. A later live check can still update those two config values.
 
-The timed valve rule is written in `controller/valve_rule.py`. At or below 55: closed, position 0. At or above the set temperature: open, full travel. Between 55 and the set temperature: open in proportion. The target is clamped between 0 and full travel. Room temp 25 stays at 0. Start still closes for `close_travel_time`. Live valve install test is still pending.
+The timed valve rule is written in `controller/valve_rule.py`. At or below 40: closed, position 0. At or above the set temperature: open, full travel. Between 40 and the set temperature: open in proportion. The target is clamped between 0 and full travel. Room temp 25 stays at 0. Start still closes for `close_travel_time`. Live valve install test is still pending.
 
 Doaa corrected the end positions. Valve 0% means both relays on. Valve 100% means both relays off. Working `controller/faucet.py` keeps both relays on at target 0. At target full travel it opens for the remaining travel, then both relays off. Middle positions use timed steps, then both relays off, then a 3 second hold. Unit tests: 120 passed on commit `c4a1a472a330105c2cf294fd78b1feb4bdd7ca14`.
 
@@ -387,15 +387,15 @@ Do not write a cause as fact until those checks are done.
 - Travel time: Doaa said 105 seconds was her real measurement. Config has `open_travel_time` and `close_travel_time`, both 105. A later live check can still update those two config values.
 - `tmp_set.py`: written in `controller/`. Button swap and hold-to-repeat were written. The plan has no later button retest result. Board retest of buttons is still pending.
 - MAX6675 decode: module is written and connected in `controller/temp_sens.py`. Recovered file unchanged.
-- Low setting: Doaa said the low setting is the lower limit. The lower limit stays 55.
+- Low setting: Doaa said the low setting is the lower limit. Doaa set the lower limit to 40.
 - High limit: Doaa confirmed the high limit stays 99.
-- Set temperature: it stays between 55 and 99. The plus and minus buttons set it. The set temperature stays, as in her earlier answer. The new rule does not use only the low and high settings.
+- Set temperature: it stays between 40 and 99. The plus and minus buttons set it. The set temperature stays, as in her earlier answer. The new rule does not use only the low and high settings.
 - Last set point: save it in a file and read it on start.
 - Save file name: Doaa named `set_temp.txt`. The last set temperature is saved in `set_temp.txt` and read on start. Old `last_tmp.txt` is not the new file name.
 - Empty set-point file: initial set temp is 75, and blink 3 times.
 - Above the high limit: blink HI 3 times and return to the high limit.
-- Below the lower limit: if the set temperature tries to go below 55, blink LO 3 times and return to 55. Doaa confirmed this is exactly like the high temp rule.
-- LO blink: Doaa said LO was not seen blinking. Working code blinks HI and LO 3 times, with 0.5 seconds between each blink, then returns to 99 or 55. Display and mode fix is on the board. Doaa still needs to confirm HI/LO order.
+- Below the lower limit: if the set temperature tries to go below 40, blink LO 3 times and return to 40. Doaa confirmed this is exactly like the high temp rule.
+- LO blink: Doaa said LO was not seen blinking. Working code blinks HI and LO 3 times, with 0.5 seconds between each blink, then returns to 99 or 40. Display and mode fix is on the board. Doaa still needs to confirm HI/LO order.
 - HI/LO order: Doaa tested the board. HI and LO blinked at the limits, but HI/LO and the set temperature were swapped in order. Working code shows the set temperature normally, blinks HI or LO only when a limit is hit, then returns to the set temperature. Display and mode fix is on the board. Doaa still needs to confirm HI/LO order.
 - Display flash: all 3 displays kept blinking for a very short time. Working code keeps them steady. Display and mode fix is on the board. Doaa still needs to confirm displays stay steady.
 - Green display mode: two set-temp digits, third digit off, rightmost digit 1 for one sensor and 2 for two sensors. Sensor displays still show temperatures.
@@ -419,7 +419,7 @@ Do not write a cause as fact until those checks are done.
 - Timed valve rule: written in `controller/valve_rule.py`. Valve target was 0. Close relays stayed on. Live valve install test is still pending.
 - Valve ends: Doaa corrected this. Valve 0% means both relays on. Valve 100% means both relays off. Working code does that.
 - Relay hold: close both on, open one on and one off, hold both off. After a middle step, hold 3 seconds.
-- Valve target: uses the set temperature and the lower limit 55. High limit 99 still caps the set.
+- Valve target: uses the set temperature and the lower limit 40. High limit 99 still caps the set.
 
 ### Still open
 

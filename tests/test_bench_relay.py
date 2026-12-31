@@ -33,8 +33,8 @@ def extract_read_sim_temp():
 
 
 class BenchRelayTest(unittest.TestCase):
-    def test_production_limits_stay_55_and_99(self):
-        self.assertEqual(config.tmp_set.min, 55)
+    def test_production_limits_stay_40_and_99(self):
+        self.assertEqual(config.tmp_set.min, 40)
         self.assertEqual(config.tmp_set.max, 99)
 
     def test_bench_limits_are_10_and_40(self):
@@ -99,7 +99,7 @@ class BenchRelayTest(unittest.TestCase):
         patched = open(path).read()
         self.assertIn("config.tmp_set['min'] = 10", patched)
         self.assertIn("config.tmp_set['max'] = 40", patched)
-        self.assertNotIn("config.tmp_set['min'] = 55", patched)
+        self.assertNotIn("config.tmp_set['min'] = 40", patched)
         self.assertNotIn("config.tmp_set['max'] = 99", patched)
 
     def test_serial_checks_match_relay_rules(self):

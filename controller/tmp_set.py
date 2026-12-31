@@ -5,14 +5,14 @@
 # Plus button: Y12 and 5V. A press reads high.
 # Minus button: Y11 and 5V. A press reads high.
 # Display 3: clock Y3, data Y4. This display shows the set temperature.
-# Set temp is 55 to 99, so two digits. The third digit stays off.
+# Set temp is 40 to 99, so two digits. The third digit stays off.
 # The rightmost digit shows the mode: 1 for one sensor, 2 for two sensors.
-# Set temp stays between 55 and 99.
+# Set temp stays between 40 and 99.
 # Last set point is saved in set_temp.txt and read on start.
 # Hold a button to keep changing the set temperature.
 # Show the set temperature normally.
 # Above 99: blink HI 3 times, with 0.5 seconds between each blink, then show 99.
-# Below 55: blink LO 3 times, with 0.5 seconds between each blink, then show 55.
+# Below 40: blink LO 3 times, with 0.5 seconds between each blink, then show 40.
 # HI and LO blink only when a limit is hit. The set temperature stays on otherwise.
 
 from config import config
