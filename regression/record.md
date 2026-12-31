@@ -3,7 +3,8 @@
 ## Status summary
 
 Unit tests passed on a computer. They did not use the pyboard.
-This record is for the valve drive fix. Board copy comes after merge.
+This record is for the valve drive fix. The new code is on the board.
+Serial showed close, open, hold, and full-open drive. Live valve motion was not watched.
 
 Cause: mode 1 ignored the set temperature. The valve used 55 and 99 only.
 A middle move did not wait before the next position change.

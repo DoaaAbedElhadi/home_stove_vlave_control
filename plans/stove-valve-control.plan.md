@@ -42,7 +42,7 @@ todos:
 
 # Stove valve control
 
-Working code is in `controller/`. This step fixes the valve drive. The valve acts from the set temperature and the lower limit 55. Close: both relays on. Open: one relay on and one relay off. Hold: both relays off. After a middle step, wait the step time, turn both relays off, then hold 3 seconds. Target 0 and target 100% still keep the drive on until a new target is needed. Limits stay 55 and 99. Travel stays 105 s. No temperature offset. Live `c_sens` readings are not a calibration.
+Working code is in `controller/`. This step fixes the valve drive. The valve acts from the set temperature and the lower limit 55. Close: both relays on. Open: one relay on and one relay off. Hold: both relays off. After a middle step, wait the step time, turn both relays off, then hold 3 seconds. Target 0 and target 100% still keep the drive on until a new target is needed. Limits stay 55 and 99. Travel stays 105 s. No temperature offset. Live `c_sens` readings are not a calibration. The new code is on the board. Serial showed close, open, hold, and full-open drive. Live valve motion was not watched.
 
 ## Plan rules
 

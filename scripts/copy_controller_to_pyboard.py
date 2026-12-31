@@ -69,10 +69,21 @@ def remove_sidecars():
 
 
 def copy_controller():
+    # Write bytes only. Do not copy macOS xattrs. Those become 4 KB
+    # sidecar files and can fill the small pyboard flash.
+    os.environ['COPYFILE_DISABLE'] = '1'
     for name in FILES:
         src = os.path.join(CONTROLLER, name)
         dst = os.path.join(BOARD, name)
-        shutil.copy2(src, dst)
+        data = open(src, 'rb').read()
+        if os.path.exists(dst):
+            os.remove(dst)
+        handle = open(dst, 'wb')
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+        handle.close()
+        remove_sidecars()
         if sha256(src) != sha256(dst):
             raise SystemExit('copy hash mismatch: ' + name)
         print('copied {} {}'.format(name, sha256(src)))
