@@ -99,21 +99,47 @@ def write_file_raw(fd, dest_name, src_path, log):
     print('wrote {} {}'.format(dest_name, file_sha256(src_path)))
 
 
-def filesystem_needs_format(fd, log):
-    # True when boot.py is empty or a needed file gives EIO.
+def wait_for_serial(timeout_s=15):
+    end = time.time() + timeout_s
+    while time.time() < end:
+        if os.path.exists(PORT):
+            return PORT
+        time.sleep(0.3)
+    raise SystemExit('pyboard serial did not come back')
+
+
+def reset_with_mode(mode, log):
+    # usb_mode takes effect after reset. Drive mode must be off before flash writes.
+    fd = bench.open_serial(PORT)
     try:
+        reach_repl(fd, log)
+        bench.serial_write(fd, b'import pyb\r')
+        time.sleep(0.2)
+        log.append(bench.serial_read(fd, 0.4))
+        bench.serial_write(fd, ("pyb.usb_mode(%r)\r" % mode).encode())
+        time.sleep(0.3)
+        log.append(bench.serial_read(fd, 0.6))
+        bench.serial_write(fd, b'pyb.hard_reset()\r')
+        time.sleep(0.4)
+    finally:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+    time.sleep(2.0)
+    wait_for_serial()
+
+
+def filesystem_needs_format(fd, log):
+    # True when the filesystem itself cannot be read.
+    try:
+        raw_exec(fd, 'print(os.listdir())', log)
         text = raw_exec(fd, "print(len(open('boot.py','rb').read()))", log)
     except SystemExit:
         return True
-    if '\n0\r' in text or text.strip().endswith('0'):
-        # raw REPL output looks like OK0\x04\x04>
-        if 'OK0' in text.replace('\r', '').replace('\n', ''):
-            return True
-    for name in ('tm1637.py', 'main.py', 'temp_sens.py'):
-        try:
-            raw_exec(fd, "print(len(open(%r,'rb').read()))" % name, log)
-        except SystemExit:
-            return True
+    compact = text.replace('\r', '').replace('\n', '')
+    if 'OK0' in compact:
+        return True
     return False
 
 
@@ -149,18 +175,12 @@ def format_flash(fd, log):
 
 def restore_over_serial(log_path=None):
     log = []
-    fd = bench.open_serial(PORT)
     saved_set = None
     saved_log = None
+    reset_with_mode('VCP', log)
+    fd = bench.open_serial(PORT)
     try:
         reach_repl(fd, log)
-        # Drop MSC so the hung USB drive can release, then write from the board.
-        bench.serial_write(fd, b'import pyb\r')
-        time.sleep(0.2)
-        log.append(bench.serial_read(fd, 0.4))
-        bench.serial_write(fd, b"pyb.usb_mode('VCP')\r")
-        time.sleep(1.5)
-        log.append(bench.serial_read(fd, 1.0))
         enter_raw(fd, log)
         raw_exec(fd, 'import os', log)
         saved_set = save_text_file(fd, 'set_temp.txt', log)
@@ -202,16 +222,9 @@ def restore_over_serial(log_path=None):
         raw_exec(fd, "print('logpy', len(open('log.py','rb').read()))", log)
         raw_exec(fd, "print('tm', len(open('tm1637.py','rb').read()))", log)
         exit_raw(fd, log)
-        bench.serial_write(fd, b'import pyb\r')
-        time.sleep(0.2)
-        log.append(bench.serial_read(fd, 0.4))
-        bench.serial_write(fd, b"pyb.usb_mode('VCP+MSC')\r")
-        time.sleep(1.0)
-        log.append(bench.serial_read(fd, 1.0))
-        bench.serial_write(fd, b'\x04')
-        log.append(bench.serial_read(fd, 2.0))
     finally:
         os.close(fd)
+    reset_with_mode('VCP+MSC', log)
     text = ''.join(item if isinstance(item, str) else item.decode('utf-8', 'replace') for item in log)
     if log_path:
         handle = open(log_path, 'w')

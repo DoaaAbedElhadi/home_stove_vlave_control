@@ -23,8 +23,9 @@ class RestoreSerialTest(unittest.TestCase):
     def test_serial_restore_source_turns_usb_drive_off_then_on(self):
         path = os.path.join(SCRIPTS, 'restore_board_over_serial.py')
         text = open(path).read()
-        self.assertIn("pyb.usb_mode('VCP')", text)
-        self.assertIn("pyb.usb_mode('VCP+MSC')", text)
+        self.assertIn("reset_with_mode('VCP'", text)
+        self.assertIn("reset_with_mode('VCP+MSC'", text)
+        self.assertIn('pyb.hard_reset()', text)
         self.assertIn('Formats the flash only when a needed file cannot be read', text)
         self.assertIn('os.VfsFat.mkfs', text)
         self.assertGreaterEqual(restore.CHUNK, 64)
