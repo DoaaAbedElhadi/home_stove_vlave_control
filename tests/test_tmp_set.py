@@ -79,6 +79,16 @@ class SetTempFileTest(unittest.TestCase):
         self.assertEqual(self.display.blink_texts(), ['LO 1', 'LO 1', 'LO 1'])
         self.assertEqual(self.read_file().strip(), '55')
 
+    def test_reload_from_file_changes_set_temp_without_blink(self):
+        self.write_file('75\n')
+        control = self.make_control()
+        self.display.shown = []
+        self.write_file('80\n')
+        self.assertEqual(control.reload_from_file(), 80)
+        self.assertEqual(control.set_temp, 80)
+        self.assertEqual(self.display.blink_texts(), [])
+        self.assertEqual(self.display.shown[-1], '80 1')
+
 
 class SetTempButtonTest(unittest.TestCase):
     def setUp(self):
