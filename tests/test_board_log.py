@@ -202,6 +202,7 @@ class BoardLogTest(unittest.TestCase):
     def test_boot_prints_when_main_is_cut(self):
         text = open(os.path.join(ROOT, 'boot.py')).read()
         self.assertIn('BOOT: main.py cut', text)
+        self.assertIn('A USB read error must not stop boot.py', text)
         self.assertIn('# MAIN_FILE_END', text)
         main_text = open(os.path.join(CONTROLLER, 'main.py')).read()
         self.assertTrue(main_text.rstrip().endswith('# MAIN_FILE_END'))

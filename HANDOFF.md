@@ -26,7 +26,7 @@ What now helps prevent a cut file, or a log that fills the board:
 - Save only new log lines and errors. Drop old lines.
 - Compress the stored log only when that saves space. This firmware can unpack zlib. It cannot compress, so the log stays text.
 - Do not write the log while USB is connected.
-- `boot.py` prints `BOOT: main.py cut` if `main.py` is missing the end mark `# MAIN_FILE_END`.
+- `boot.py` prints `BOOT: main.py cut` if `main.py` is missing the end mark `# MAIN_FILE_END`. A USB read error does not stop `boot.py`.
 - After a power cycle, run `python3 scripts/check_board_files.py`. If a file is short, back up, then copy.
 
 What changed:
