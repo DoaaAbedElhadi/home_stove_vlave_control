@@ -122,10 +122,12 @@ def test_main_restore(backup_dir, log_path=None):
     finally:
         os.close(fd)
 
-    # Put the repo files back through the copy script path if USB can see them.
+    # Free sidecar files first. Then put the repo main.py back if needed.
     if os.path.isdir(BOARD):
-        if read_bytes(os.path.join(BOARD, 'main.py')) != repo_main:
-            write_bytes(os.path.join(BOARD, 'main.py'), repo_main)
+        copy_script.remove_unused(BOARD)
+        main_now = os.path.join(BOARD, 'main.py')
+        if (not os.path.isfile(main_now)) or read_bytes(main_now) != repo_main:
+            write_bytes(main_now, repo_main)
             copy_script.remove_unused(BOARD)
     text = ''.join(log)
     if log_path:

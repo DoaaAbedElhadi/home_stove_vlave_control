@@ -9,6 +9,8 @@
 # Do not let main.py write log.txt while this USB drive is mounted.
 # Remove unused files before the copy, so the small flash has room.
 # After each write, remove macOS sidecar files. Those files are 4 KB each.
+# Check free space before a write. Do not remove the old file first.
+# If main.py is short after a failed copy, restore it from main.ok.
 # Does not format the board. Does not copy recovered-pyboard/.
 # Does not copy README.md or __pycache__.
 
@@ -109,10 +111,33 @@ def remove_unused(board=None):
     return removed
 
 
+def file_clusters(size, block=512):
+    if size <= 0:
+        return 0
+    return (size + block - 1) // block
+
+
+def free_bytes(board):
+    info = os.statvfs(board)
+    return info.f_bfree * info.f_frsize
+
+
+def can_replace(board, dst, new_size, block=512):
+    # True when free space plus the current file can hold the new bytes.
+    have = free_bytes(board)
+    if os.path.isfile(dst):
+        have += file_clusters(os.path.getsize(dst), block) * block
+    need = file_clusters(new_size, block) * block
+    return have >= need
+
+
 def write_file(src, dst):
+    # Write in place. Do not remove the old file first.
+    # A failed write can still leave a short file, so check space first.
     data = open(src, 'rb').read()
-    if os.path.exists(dst):
-        os.remove(dst)
+    board = os.path.dirname(dst) or '.'
+    if not can_replace(board, dst, len(data)):
+        raise OSError(28, 'No space left on device')
     handle = open(dst, 'wb')
     try:
         handle.write(data)
@@ -120,6 +145,8 @@ def write_file(src, dst):
         os.fsync(handle.fileno())
     finally:
         handle.close()
+    if os.path.getsize(dst) != len(data):
+        raise OSError(5, 'short write: ' + dst)
 
 
 def copy_controller(board=None):
@@ -136,11 +163,36 @@ def copy_controller(board=None):
         except OSError:
             # Free sidecar space, then try this file again.
             remove_unused(board)
-            write_file(src, dst)
+            try:
+                write_file(src, dst)
+            except OSError:
+                restore_main_from_ok(board)
+                raise
         remove_unused(board)
         if sha256(src) != sha256(dst):
+            restore_main_from_ok(board)
             raise SystemExit('copy hash mismatch: ' + name)
         print('copied {} {}'.format(name, sha256(src)))
+
+
+def restore_main_from_ok(board=None):
+    # Put the known good main.py back if a copy left it short.
+    if board is None:
+        board = BOARD
+    src = os.path.join(board, 'main.ok')
+    dst = os.path.join(board, 'main.py')
+    if not os.path.isfile(src):
+        return False
+    good = open(src, 'rb').read()
+    if not good.rstrip().endswith(b'# MAIN_FILE_END'):
+        return False
+    if os.path.isfile(dst) and open(dst, 'rb').read() == good:
+        return True
+    try:
+        write_file(src, dst)
+    except OSError:
+        return False
+    return os.path.isfile(dst) and open(dst, 'rb').read() == good
 
 
 def copy_main_ok(board=None):

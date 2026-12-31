@@ -28,6 +28,9 @@ class RestoreSerialTest(unittest.TestCase):
         self.assertIn("reset_with_mode('VCP+MSC'", text)
         self.assertIn('pyb.hard_reset()', text)
         self.assertIn('Formats the flash only when a needed file cannot be read', text)
+        self.assertIn('flash has no space, formatting', text)
+        self.assertIn('OSError: 28', text)
+        self.assertIn('serial write size mismatch', text)
         self.assertIn('os.VfsFat.mkfs', text)
         self.assertGreaterEqual(restore.CHUNK, 64)
 

@@ -49,4 +49,4 @@ This folder is the working code for the stove valve controller.
 - Displays stay steady. They do not flash on each refresh
 - Mode switch: 3-state, 1 / middle / 2. Middle keeps the latest stable mode. No latest mode yet: mode 1
 
-Copy to the pyboard with `python3 scripts/copy_controller_to_pyboard.py BACKUP_DIR`. That script copies the controller modules and the known good `boot.py`, keeps `set_temp.txt` and `log.txt`, and removes unused files. Check the board files with `python3 scripts/check_board_files.py LOG_PATH`. Read the log with `python3 scripts/read_board_log.py`.
+Copy to the pyboard with `python3 scripts/copy_controller_to_pyboard.py BACKUP_DIR`. That script copies the controller modules and the known good `boot.py`, keeps `set_temp.txt`, `log.txt`, and `main.ok`, and removes unused files. It checks free space before a write. Check the board files with `python3 scripts/check_board_files.py LOG_PATH`. Read the log with `python3 scripts/read_board_log.py`. On boot, a short `main.py` is restored from `main.ok` when USB is off, or refused when USB is on.

@@ -96,6 +96,8 @@ def copy_script_rewrites_main():
     text = read_bytes(path).decode('utf-8', 'replace')
     return {
         'removes_before_write': 'os.remove(dst)' in text,
+        'checks_space_before_write': 'can_replace' in text,
+        'restores_main_from_ok': 'restore_main_from_ok' in text,
         'writes_main': "'main.py'" in text,
     }
 
@@ -192,6 +194,12 @@ def format_report(report):
         ),
         'copy removes dest before write {}'.format(
             'yes' if report['copy_script']['removes_before_write'] else 'no'
+        ),
+        'copy checks space before write {}'.format(
+            'yes' if report['copy_script']['checks_space_before_write'] else 'no'
+        ),
+        'copy restores main.py from main.ok {}'.format(
+            'yes' if report['copy_script']['restores_main_from_ok'] else 'no'
         ),
         'free bytes {}'.format(
             '-' if report['free_bytes'] is None else report['free_bytes']
