@@ -77,7 +77,8 @@ class TempSensDecodeTest(unittest.TestCase):
         sensor, display = make_sensor([0x03, 0x20, 0x00, 0x00])
         sensor.read_once()
         self.assertEqual(sensor.get_temp(), 25)
-        self.assertEqual(display.temps, [25])
+        self.assertEqual(display.temps[-1], 25)
+        self.assertIn(25, display.temps)
 
     def test_get_temp_reads_again_when_no_thread_is_running(self):
         # With no sample thread, get_temp must not keep the last stored value.
@@ -166,6 +167,43 @@ class TempSensDecodeTest(unittest.TestCase):
 
     def test_sample_interval_is_at_least_conversion_time(self):
         self.assertGreaterEqual(config.temp_sens.sample_interval, 0.22)
+        # Tests set the live wait to 0. The board file must still wait.
+        handle = open(TEMP_SENS_PATH, 'r')
+        source = handle.read()
+        handle.close()
+        self.assertIn('CONVERSION_WAIT_MS = 250', source)
+        # The old 1/30 s interval read the same MAX6675 word again.
+        self.assertNotEqual(config.temp_sens.sample_interval, 1.0 / 30.0)
+
+    def test_shown_temp_follows_the_latest_sample(self):
+        # A long average kept the display on the old whole degree.
+        sensor, display = make_sensor([0x03, 0x20, 0x00, 0x00])
+        count = 0
+        while count < config.temp_sens.len_array:
+            sensor.read_once()
+            count += 1
+        self.assertEqual(sensor.temp, 25)
+        # 24.00 C: 96 counts, word 0x0300.
+        sensor.spi.set_bytes([0x03, 0x00, 0x00, 0x00])
+        sensor.read_once()
+        self.assertEqual(sensor.temp_samples[-1], 24)
+        self.assertEqual(sensor.temp, 24)
+        self.assertEqual(display.temps[-1], 24)
+        # One later 25 C sample must show 25 at once, not wait for the window.
+        sensor.spi.set_bytes([0x03, 0x20, 0x00, 0x00])
+        sensor.read_once()
+        self.assertEqual(sensor.temp, 25)
+        self.assertEqual(display.temps[-1], 25)
+
+    def test_display_updates_when_a_valid_sample_is_ready(self):
+        sensor, display = make_sensor([0x03, 0x20, 0x00, 0x00])
+        sensor.read_once()
+        self.assertEqual(display.temps[-1], 25)
+        shown_after_first = len(display.temps)
+        sensor.spi.set_bytes([0x03, 0xC0, 0x00, 0x00])
+        sensor.read_once()
+        self.assertGreater(len(display.temps), shown_after_first)
+        self.assertEqual(display.temps[-1], 30)
 
 
 class TempSensSourceTest(unittest.TestCase):
@@ -210,6 +248,9 @@ class TempSensSourceTest(unittest.TestCase):
         self.assertIn('self._thread_running = False', source)
         self.assertIn('CONVERSION_WAIT_MS', source)
         self.assertIn('_wait_for_conversion', source)
+        self.assertIn('self.temp = temp', source)
+        self.assertIn('self._show_latest()', source)
+        self.assertNotIn('int(sum(self.temp_samples)', source)
 
 
 class TempSensDisplayStartTest(unittest.TestCase):

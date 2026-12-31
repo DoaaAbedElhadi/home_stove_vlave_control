@@ -25,6 +25,8 @@
 # Datasheet conversion time is 0.17 s typical, 0.22 s max.
 # A new SPI read before that returns the previous conversion.
 # Tests set CONVERSION_WAIT_MS to 0 so they stay fast.
+# The shown temperature is the latest valid sample, not a long average.
+# A 30-sample average kept the display on an old whole degree.
 CONVERSION_WAIT_MS = 250
 
 from config import config
@@ -91,21 +93,40 @@ class DISPLAY():
         DISPLAY.WRAPPERS[self.sensor] = self
         DISPLAY.VAL = DISPLAY.START_VALUE
         self._last_shown = None
+        self._lock = None
+        if _thread is not None:
+            try:
+                self._lock = _thread.allocate_lock()
+            except Exception:
+                self._lock = None
         self.show_start_value()
 
     def show_start_value(self):
         # Same start value the recovered display init used: fault_data, -254.
         # Write it once. Do not blank first, so the display does not flash.
-        self.display.show(str(DISPLAY.START_VALUE))
-        self._last_shown = DISPLAY.START_VALUE
+        if self._lock is not None:
+            self._lock.acquire()
+        try:
+            self.display.show(str(DISPLAY.START_VALUE))
+            self._last_shown = DISPLAY.START_VALUE
+        finally:
+            if self._lock is not None:
+                self._lock.release()
 
     def display_temp(self, temp):
         # Keep the last value on. A blank before each refresh made the
         # sensor displays blink for a very short time.
-        if temp == self._last_shown:
-            return
-        self.display.temperature(temp)
-        self._last_shown = temp
+        # The sample thread and the main loop can both write this display.
+        if self._lock is not None:
+            self._lock.acquire()
+        try:
+            if temp == self._last_shown:
+                return
+            self.display.temperature(temp)
+            self._last_shown = temp
+        finally:
+            if self._lock is not None:
+                self._lock.release()
 
     @staticmethod
     def reset_display(num):
@@ -148,6 +169,7 @@ class SENSOR:
 
         self.temp_samples = []
         self.temp = config.temp_sens.fault_data
+        self._last_shown_temp = None
         self._last_read_ms = None
         self._last_cs_high_ms = None
         self._thread_running = False
@@ -165,14 +187,29 @@ class SENSOR:
             temp = decode_bytes(data)
         except OpenThermocoupleError:
             return config.temp_sens.fault_data
-        # Display and the sample average use whole degrees.
+        # Display uses whole degrees from the latest valid sample.
         return round(temp)
 
     def temp_add(self, temp):
+        # Keep a short history for the serial print. The shown value is
+        # the latest sample, so the display does not wait for 30 reads.
         self.temp_samples.append(temp)
         if len(self.temp_samples) > config.temp_sens.len_array:
             self.temp_samples = self.temp_samples[-config.temp_sens.len_array:]
-        self.temp = int(sum(self.temp_samples) / len(self.temp_samples))
+        self.temp = temp
+        self._show_latest()
+
+    def _show_latest(self):
+        # Write the display as soon as a valid sample is ready.
+        # Do not wait for the 1 s main loop.
+        if self.temp == self._last_shown_temp:
+            return
+        try:
+            self.display.display_temp(self.temp)
+            print('SHOW {}: {}'.format(self.spi_num, self.temp))
+            self._last_shown_temp = self.temp
+        except Exception as e:
+            print(e)
 
     def _now_ms(self):
         if ticks_ms is not None:

@@ -4,6 +4,30 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
+The temperature displays changed slowly. Live serial on 2026-12-31 from 09:19:23 to 09:20:53 IST showed the cause.
+
+The sample thread already took a new MAX6675 read about every 0.25 s. The sample arrays changed. The shown value was still the average of 30 samples, cut to a whole degree with `int()`.
+
+Sensor 1 stayed 24 from 09:19:29 to 09:20:53 IST, more than 84 s, while later samples were often 25. Sensor 2 latest samples moved between 26 and 27 about every 1 s, while the shown value stayed 26. The main loop also wrote the display only once a second.
+
+This live watch did not itself show a full 2.5 minute hold. The long 30-sample average is what kept the display on an old whole degree after the sensor had already changed.
+
+Fix:
+
+- `controller/temp_sens.py` shows the latest valid sample. It does not wait for a 30-sample average.
+- The display updates as soon as that sample is ready. It does not wait for the 1 s main loop.
+- Each read still waits 250 ms after CS goes high. `sample_interval` stays 0.25 s. Reads do not go back to every 1/30 s.
+
+Pins stay the same:
+
+- Sensor 1: chip select `X5`, SO `X7`, SCK `X6`, SPI(1). Display CLK `Y1`, DIO `Y2`.
+- Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`, SPI(2). Display CLK `X9`, DIO `X10`.
+- Set display: clock `Y3`, data `Y4`.
+
+How to test: `python3 scripts/run_unit_tests.py`. After the board copy, reset, wait for the start close, then watch serial `SHOW` lines and the middle and bottom displays. A new whole degree should show in about 0.25 s to 1 s, not after a long average. This is not a calibration.
+
+Earlier conversion-wait notes stay below.
+
 Sensor 1 and sensor 2 could stay at one value while `c_sens` changed. The sample arrays stayed 30 copies of that same value.
 
 Cause: the sample thread read SPI every 1/30 s. MAX6675 starts a conversion when CS goes high and needs up to 220 ms. The next read came too soon, so SPI kept returning the same word. The threads were still running. The main-loop stale read was not called, because reads were not stale.
@@ -134,7 +158,7 @@ Use `controller/` for later board copies. Do not copy files from `recovered-pybo
 - `controller/mode_switch.py`: 3-state mode hold. Middle keeps the latest stable mode
 - `controller/valve_rule.py`: timed valve proportion, clamp, two-sensor order
 - `controller/max6675.py`: MAX6675 datasheet decode
-- `controller/temp_sens.py`: live reads use `max6675.py`. Display pins stay the same. Sensor displays do not blank on each refresh
+- `controller/temp_sens.py`: live reads use `max6675.py`. Display pins stay the same. Sensor displays do not blank on each refresh. The shown value is the latest valid sample. Each read still waits 250 ms after CS goes high.
 - `controller/config.py`: recovered values, plus the two travel times, swapped button pins, and 0.5 second blink gap
 - `controller/main.py`: shows both sensor displays, uses `valve_rule.py`, writes the mode on the green display, holds the 3-state mode. Each loop still reads temperature, then calls `positioning`
 - `controller/faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`, clamp 0 to full travel. Target 0 keeps closing. Target full travel keeps opening. Those end drives stay on across loops. Middle positions still use timed steps
@@ -203,7 +227,7 @@ Still in `recovered-pyboard/`:
 
 ## How to test
 
-The conversion-wait fix is ready for the board copy. Do not run the valve for this check.
+The faster latest-sample display is ready for the board copy. Do not run the valve for this check. Do not ask Doaa to change the water until the new code is on the board and the update time is measured.
 
 Computer tests, no pyboard:
 
@@ -211,7 +235,7 @@ Computer tests, no pyboard:
 python3 scripts/run_unit_tests.py
 ```
 
-That checks endless close at target 0, endless open at target 100%, relays staying on across calls, middle timed steps, steady display writes, HI and LO order, the 3-state mode hold, HI and LO blink 3 times with 0.5 seconds between blinks, return to 99 or 55, the green display layout, the button swap, hold-to-repeat, both sensor display start values, the valve proportion, the clamp, that a stopped sensor read thread cannot freeze the last temperature, and that a sensor read waits for the MAX6675 conversion. It does not use the pyboard.
+That checks endless close at target 0, endless open at target 100%, relays staying on across calls, middle timed steps, steady display writes, HI and LO order, the 3-state mode hold, HI and LO blink 3 times with 0.5 seconds between blinks, return to 99 or 55, the green display layout, the button swap, hold-to-repeat, both sensor display start values, the valve proportion, the clamp, that a stopped sensor read thread cannot freeze the last temperature, that a sensor read waits for the MAX6675 conversion, and that the shown temperature follows the latest valid sample. It does not use the pyboard.
 
 The regression map is in `regression/record.md`.
 
