@@ -32,7 +32,9 @@ What changed:
 - Copy script now also writes the known good `boot.py`.
 - New check: `python3 scripts/check_board_files.py LOG_PATH`.
 - After restore, `main.py` ran. Sensors about 24 and 21. Set 61. Target 0. Both relays on.
-- Sensor 2 printed 0 once on the first sample after reboot, then 20 and 21. Record only.
+- After the new copy script wrote the files again, `main.py` ran. Sensors about 24 and 21. Set 61. Target 0.
+- Sensor 2 printed 0 once on the first sample after the first restore reboot, then 20 and 21. Record only.
+- Unit tests: 149 passed on commit `023b0eb56c896fef45c406a3936389532b2b9e6c`.
 
 Pins stay the same:
 
