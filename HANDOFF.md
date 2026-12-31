@@ -4,6 +4,21 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
+Doaa asked to keep the pyboard storage clean. Copy only the relevant controller files. Remove unused files. Use a fixed script for the copy and for tests. The board has little space.
+
+The copy script is `python3 scripts/copy_controller_to_pyboard.py BACKUP_DIR`.
+The test script is `python3 scripts/run_unit_tests.py`.
+
+The copy script copies only these modules: `config.py`, `faucet.py`, `main.py`, `max6675.py`, `mode_switch.py`, `relay.py`, `temp_sens.py`, `tm1637.py`, `tmp_set.py`, `valve_rule.py`.
+It keeps `boot.py` and `set_temp.txt`.
+It removes unused files, including old `last_tmp.txt`, leftover FAT names, macOS sidecar files, and `.fseventsd`.
+It does not copy `README.md` or `__pycache__`.
+It does not copy `recovered-pyboard/`.
+
+Board copy notes for this clean copy come after merge.
+
+Earlier full-open hold notes stay below.
+
 Doaa corrected the end positions. Valve 0% means both relays on. Valve 100% means both relays off.
 
 What was wrong:
@@ -34,9 +49,9 @@ Pins stay the same:
 - Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`, SPI(2). Display CLK `X9`, DIO `X10`.
 - Set display: clock `Y3`, data `Y4`.
 
-How to test: `python3 scripts/run_unit_tests.py`. After the board copy, reset and wait for the start close. Watch serial relay lines. Close prints both pins `activate, set to 0`. Open prints `X12` activate and `X11` deactivate. After a middle step both pins print `deactivate, set to 1`. Below 55, both close relays stay on. At 100%, after the open travel, both pins print `deactivate, set to 1`. Do not connect the valve to mains if that is unsafe. This is not a calibration.
+How to test: `python3 scripts/run_unit_tests.py`. Copy with `python3 scripts/copy_controller_to_pyboard.py BACKUP_DIR`. After the board copy, reset and wait for the start close. Watch serial relay lines. Close prints both pins `activate, set to 0`. Open prints `X12` activate and `X11` deactivate. After a middle step both pins print `deactivate, set to 1`. Below 55, both close relays stay on. At 100%, after the open travel, both pins print `deactivate, set to 1`. After the copy, the board should keep only the controller modules, `boot.py`, and `set_temp.txt`. Do not connect the valve to mains if that is unsafe. This is not a calibration.
 
-Board copy notes for this step come after merge.
+Board copy notes for the full-open hold step come after that merge.
 
 Earlier valve-drive notes stay below.
 
@@ -341,7 +356,7 @@ Still in `recovered-pyboard/`:
 
 ## How to test
 
-The full-open hold fix is in `controller/`. After the board copy, watch the relay serial lines. Below 55, both close relays stay on. A middle target should open or close, then both relays off, then wait 3 seconds. At 100%, after the open travel, both relays should turn off. Changing the set temperature should change the valve target. Do not connect the valve to mains if that is unsafe. This is not a calibration.
+The full-open hold fix is in `controller/`. The clean copy script is in `scripts/copy_controller_to_pyboard.py`. After the board copy, watch the relay serial lines. Below 55, both close relays stay on. A middle target should open or close, then both relays off, then wait 3 seconds. At 100%, after the open travel, both relays should turn off. Changing the set temperature should change the valve target. After the copy, the board should keep only the controller modules, `boot.py`, and `set_temp.txt`. Do not connect the valve to mains if that is unsafe. This is not a calibration.
 
 Computer tests, no pyboard:
 
@@ -349,14 +364,14 @@ Computer tests, no pyboard:
 python3 scripts/run_unit_tests.py
 ```
 
-That checks endless close at target 0, full open then both relays off, middle timed steps, close both relays on, open one relay on and one off, hold both relays off, a 3 second hold before the next move, the valve target from the set temperature and the lower limit, steady display writes, HI and LO order, the 3-state mode hold, HI and LO blink 3 times with 0.5 seconds between blinks, return to 99 or 55, the green display layout, the button swap, hold-to-repeat, both sensor display start values, the valve proportion, the clamp, that a stopped sensor read thread cannot freeze the last temperature, that a sensor read waits for the MAX6675 conversion, and that the shown temperature follows the latest valid sample. It does not use the pyboard.
+That checks endless close at target 0, full open then both relays off, middle timed steps, close both relays on, open one relay on and one off, hold both relays off, a 3 second hold before the next move, the valve target from the set temperature and the lower limit, the clean copy script, steady display writes, HI and LO order, the 3-state mode hold, HI and LO blink 3 times with 0.5 seconds between blinks, return to 99 or 55, the green display layout, the button swap, hold-to-repeat, both sensor display start values, the valve proportion, the clamp, that a stopped sensor read thread cannot freeze the last temperature, that a sensor read waits for the MAX6675 conversion, and that the shown temperature follows the latest valid sample. It does not use the pyboard.
 
 The regression map is in `regression/record.md`.
 
 When a later session is allowed to copy files to the board:
 
 1. Keep the controller off the heating system. First tests use that.
-2. Copy the files from `controller/` to the board. Do not copy `recovered-pyboard/`. Also copy `valve_rule.py`, `mode_switch.py`, and working `tm1637.py`.
+2. Copy with `python3 scripts/copy_controller_to_pyboard.py BACKUP_DIR`. That script copies only the controller modules. It keeps `boot.py` and `set_temp.txt`. It removes unused files. Do not copy `recovered-pyboard/`.
 3. Leave USB drive mode on, so the board still appears as a USB drive.
 4. Power the board with no computer attached.
 5. All 3 displays should stay steady. They should not blink for a very short time.

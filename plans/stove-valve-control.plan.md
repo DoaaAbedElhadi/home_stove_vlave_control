@@ -1,6 +1,6 @@
 ---
 name: Stove valve control
-overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves for middle positions. Working code is in controller/. The valve acts from the set temperature and the lower limit 55. Close both relays on. Open one relay on and one off. After a middle step both relays off, then hold 3 seconds. Valve 0% keeps both relays on. Valve 100% opens for the remaining travel, then both relays off. Doaa corrected the end positions. No temperature offset. Calibration still pending. Live valve install test is still pending.
+overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves for middle positions. Working code is in controller/. The valve acts from the set temperature and the lower limit 55. Close both relays on. Open one relay on and one off. After a middle step both relays off, then hold 3 seconds. Valve 0% keeps both relays on. Valve 100% opens for the remaining travel, then both relays off. Doaa corrected the end positions. Copy only the needed controller files. Remove unused pyboard files. Use the fixed copy script and the fixed test script. No temperature offset. Calibration still pending. Live valve install test is still pending.
 todos:
   - id: restore-boot
     content: boot.py is on the board. The reset already happened on 2026-12-30. New boot.py ran. main.py failed because tmp_set.py is missing. The valve did not start.
@@ -42,7 +42,7 @@ todos:
 
 # Stove valve control
 
-Working code is in `controller/`. This step follows Doaa's end-position correction. Valve 0% means both relays on. Valve 100% means both relays off. Close: both relays on. Open: one relay on and one relay off. Hold: both relays off. After a middle step, wait the step time, turn both relays off, then hold 3 seconds. To reach 100%, open for the remaining travel, then both relays off. Do not leave the open drive on at 100%. Limits stay 55 and 99. Travel stays 105 s. No temperature offset.
+Working code is in `controller/`. This step keeps the pyboard storage clean. Copy only the controller modules. Keep `boot.py` and `set_temp.txt`. Remove unused files. Use `python3 scripts/copy_controller_to_pyboard.py BACKUP_DIR` for the copy. Use `python3 scripts/run_unit_tests.py` for tests. Valve 0% means both relays on. Valve 100% means both relays off. Limits stay 55 and 99. Travel stays 105 s. No temperature offset.
 
 ## Plan rules
 
@@ -363,6 +363,7 @@ Do this before any new code can run:
 8. Done in `controller/`: the timed valve rule is written. Unit tests passed. `main.py` ran and valve target was 0. Close relays stayed on. Live valve install test is still pending. Live log NEW around `-119` is clamped in the new rule.
 9. Display and mode fix is on the board. `main.py` is running. Later recorded reading: sensor 1 17, sensor 2 16. Valve target 0. Doaa still needs to confirm displays stay steady, HI/LO order, and middle switch holds last mode.
 10. Done in `controller/`: valve 0% keeps both relays on. Valve 100% opens for the remaining travel, then both relays off. The main loop still reads temperature. Middle positions still use timed steps. Unit tests passed. Close relays stayed on.
+11. Copy script keeps the pyboard clean. It copies only the controller modules. It keeps `boot.py` and `set_temp.txt`. It removes unused files. Unit tests: 124 passed on commit `312b10083a2fe8fbf8f95976549f080111f402d9`.
 
 What to check for the 0 reading:
 
