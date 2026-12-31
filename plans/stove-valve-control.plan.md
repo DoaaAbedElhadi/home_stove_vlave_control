@@ -1,6 +1,6 @@
 ---
 name: Stove valve control
-overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves for middle positions. Working code is in controller/. Target 0 keeps closing with no time limit. Target 100% keeps opening with no time limit. Those end drives stay on across loops so temperature reads can continue. Display and mode fix is on the board. main.py is running. Close relays stayed on. Doaa named the other thermometer c_sens. Live readings after the freeze fix and the faster display change: displays followed c_sens up and down, from 16.2 to 63.5. Freeze looks fixed. Faster display is in use. Most gaps are about 1 to 3 degrees. Cold start was high (16.2 vs 20 and 19). Gap is not constant. This is a recorded reading only, not a calibration. Earlier recorded reading: c_sens 13.8, sensor 1 17, sensor 2 16. Earlier board copy: sensor 1 read 25, sensor 2 read 24, valve target 0. Doaa still needs to confirm displays stay steady, HI/LO order, and middle switch holds last mode. Earlier sensor notes: other thermometers 21.6, 22.6, 23; sensor 1 shows 26; sensor 2 shows 25. Cold-water check: other thermometer 12; after a long time, sensor 1 showed 16 and sensor 2 showed 15. Calibration still pending. Button swap and hold-to-repeat were written. The plan has no later button retest result. Board retest of buttons is still pending. New timed valve rule is in the code. Live valve install test is still pending. Display colors: top green set temp, middle red sensor 1, bottom red sensor 2. Display pins stay Y1/Y2 and X9/X10. Sensor zero and calibration stay pending.
+overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves for middle positions. Working code is in controller/. The valve acts from the set temperature and the lower limit 55. Close both relays on. Open one relay on and one off. After a middle step both relays off, then hold 3 seconds. Target 0 keeps closing with no time limit. Target 100% keeps opening with no time limit. Those end drives stay on across loops so temperature reads can continue. Doaa said the relays were not working properly. Live serial about 10:00 IST: sensor 1 52, sensor 2 51, target 0, both close relays on. No temperature offset. Calibration still pending. Display and mode fix is on the board. Live valve install test is still pending.
 todos:
   - id: restore-boot
     content: boot.py is on the board. The reset already happened on 2026-12-30. New boot.py ran. main.py failed because tmp_set.py is missing. The valve did not start.
@@ -27,10 +27,10 @@ todos:
     content: Doaa confirmed the lower limit stays 55 and the high limit stays 99. Set temperature stays between 55 and 99. Display and mode fix is on the board. main.py is running. Doaa still needs to confirm displays stay steady, HI/LO order, and middle switch holds last mode.
     status: completed
   - id: write-rule
-    content: Timed valve rule is written in controller/valve_rule.py. main.py is running. Close relays stayed on. Sensor 1 read 17. Sensor 2 read 16. Valve target 0. Live valve install test is still pending.
+    content: Timed valve rule now uses the set temperature and the lower limit 55. At or below 55 closed. At or above the set temperature open. Between those, open in proportion. Live valve install test is still pending.
     status: in_progress
   - id: endless-end-moves
-    content: Doaa said when closing to 0% or opening to 100%, there is no time limit or time step. Working controller/faucet.py keeps the close or open drive on until the target changes. The main loop still reads temperature. Middle positions still use timed steps. Close relays stayed on. This step did not write to the pyboard. Live valve install test is still pending.
+    content: Target 0 keeps closing and target 100% keeps opening until a new target is needed. Middle positions use timed steps, then both relays off, then a 3 second hold. Live valve install test is still pending.
     status: in_progress
   - id: pin-map
     content: Record the pin and wiring map from the recovered code and from Doaa.
@@ -42,7 +42,7 @@ todos:
 
 # Stove valve control
 
-Working code is in `controller/`. This step records Doaa's live readings after the freeze fix and the faster display change. Displays followed `c_sens` up and down, from 16.2 to 63.5. Freeze looks fixed. Faster display is in use. Most gaps are about 1 to 3 degrees. Cold start was high (16.2 vs 20 and 19). Gap is not constant, so calibration stays open. This is a recorded reading only. No calibration fix. Do not add an offset. Display and mode fix is on the board. `main.py` is running. Do not write to the pyboard. Do not run the valve. Do not change board code.
+Working code is in `controller/`. This step fixes the valve drive. The valve acts from the set temperature and the lower limit 55. Close: both relays on. Open: one relay on and one relay off. Hold: both relays off. After a middle step, wait the step time, turn both relays off, then hold 3 seconds. Target 0 and target 100% still keep the drive on until a new target is needed. Limits stay 55 and 99. Travel stays 105 s. No temperature offset. Live `c_sens` readings are not a calibration.
 
 ## Plan rules
 
@@ -60,11 +60,11 @@ Working code is in `controller/`. This step records Doaa's live readings after t
 - X8 and Y8 are not used. Sensor reads use chip select, clock, and data in only.
 - Sensor zero stays pending. That test was not run. Calibration stays pending. Doaa named the other thermometer `c_sens`. Cold-water readings are recorded. The later reading `c_sens` 13.8, sensor 1 17, sensor 2 16 is also recorded. Live readings after the freeze fix and the faster display change are recorded. Displays followed `c_sens` up and down. Gap is not constant. They are not a calibration fix.
 - The button test is partly done. Doaa found issues. The swap and hold-to-repeat were written. The plan has no later button retest result. Board retest is still pending.
-- The timed valve rule is written in `controller/valve_rule.py`. Unit tests passed. `main.py` is running. Close relays stayed on. Sensor 1 read 17. Sensor 2 read 16. Valve target 0. Live valve install test is still pending.
+- The timed valve rule is written in `controller/valve_rule.py`. It now uses the set temperature and the lower limit 55. Live valve install test is still pending.
 - Display and mode fix is on the board. `main.py` is running. Doaa still needs to confirm displays stay steady, HI/LO order, and middle switch holds last mode.
 - Doaa said LO was not seen blinking. Working code now blinks HI and LO 3 times, with 0.5 seconds between each blink, then returns to 99 or 55.
 - The green set-temp display shows two digits for 55 to 99. The third digit stays off. The rightmost digit shows 1 for one sensor and 2 for two sensors. Sensor displays still show temperatures.
-- Doaa said when closing to 0% or opening to 100%, there is no time limit or time step. The drive stays on until the temperature changes and the position needs to change, so the ends are sure. Working `controller/faucet.py` does that. The end drives do not block the main loop. Middle positions still use timed steps from `open_travel_time` and `close_travel_time`. Close relays stayed on. This step did not write to the pyboard.
+- Doaa said when closing to 0% or opening to 100%, there is no time limit or time step. The drive stays on until the temperature changes and the position needs to change, so the ends are sure. Working `controller/faucet.py` does that. The end drives do not block the main loop. Middle positions use timed steps, then both relays off, then a 3 second hold.
 
 ## What we recovered
 
@@ -194,13 +194,14 @@ Doaa asked what SPI is used for.
 - Both relays are active-low. On means the pin is 0. Off means the pin is 1.
 - Doaa said 105 seconds was her real measurement. Working config has `open_travel_time` 105 and `close_travel_time` 105. Open uses `open_travel_time`. Close uses `close_travel_time`. A later live check can still update those two config values.
 - Old recovered code used one 105 second time for open and close.
-- Open: relay 2 off, relay 1 on.
+- Open: relay 2 off, relay 1 on. One relay on and one relay off.
 - Close: both relays on.
-- After a timed middle move, `faucet.py` turns the used relays off.
+- Hold: both relays off.
+- After a timed middle move, `faucet.py` turns both relays off and holds 3 seconds.
 - Target 0: keep both close relays on with no time limit until a new target is needed.
 - Target full travel: keep the open relays on with no time limit until a new target is needed.
 - Those end drives stay on across loops. They do not sleep, so temperature reads continue.
-- Close relays stayed on. This is a recorded board fact. This step did not write to the pyboard.
+- Live serial about 10:00 IST: sensor 1 52, sensor 2 51, target 0, both close relays on.
 
 ### Valve label, from Doaa's notes
 
@@ -308,23 +309,23 @@ The stove heats water for the floor tubes. Cold water from the floor goes to a p
 - Valve closed, 0%: water bypasses the stove and returns to the floor.
 - Valve open, 100%: water goes through the stove heating tubes, then back to the floor.
 
-New rule, using measured temperature:
+New rule, using measured temperature, the set temperature, and the lower limit:
 
-- At or below the low temp: valve 0%.
-- At or above the high temp: valve 100%.
-- Between low and high: open in proportion to the measured temperature.
+- At or below the lower limit 55: valve 0%.
+- At or above the set temperature: valve 100%.
+- Between the lower limit and the set temperature: open in proportion.
 
-The lower limit is 55. The high limit is 99. The set temperature stays between 55 and 99. The set temperature stays. The new rule does not use only the low and high settings. The valve proportion still uses the low temp and high temp names.
+The lower limit is 55. The high limit is 99. The set temperature stays between 55 and 99. The valve acts from the set temperature and the lower limit.
 
 Example of the proportion, with names only:
 
-`open_part = (measured_temp - low_temp) / (high_temp - low_temp)`
+`open_part = (measured_temp - low_temp) / (set_temp - low_temp)`
 
 Then turn that part into a timed valve position. Doaa said 105 seconds was her real measurement. Working config uses `open_travel_time` 105 and `close_travel_time` 105. A later live check can still update those two config values.
 
-The timed valve rule is written in `controller/valve_rule.py`. At or below 55: closed, position 0. At or above 99: open, full travel. Between 55 and 99: open in proportion. The target is clamped between 0 and full travel. The live log NEW value around `-119` came from the old relative step. Room temp 25 now stays at 0. Start still closes for `close_travel_time`. `main.py` is running. Close relays stayed on. Sensor 1 read 17. Sensor 2 read 16. Valve target 0. Live valve install test is still pending.
+The timed valve rule is written in `controller/valve_rule.py`. At or below 55: closed, position 0. At or above the set temperature: open, full travel. Between 55 and the set temperature: open in proportion. The target is clamped between 0 and full travel. Room temp 25 stays at 0. Start still closes for `close_travel_time`. Live valve install test is still pending.
 
-Doaa said when closing to 0% or opening to 100%, there is no time limit or time step. Working `controller/faucet.py` keeps closing at target 0, and keeps opening at target full travel, until a new target is needed. Those end drives do not block the main loop. Middle positions still use timed steps. Close relays stayed on. This step did not write to the pyboard. Unit tests: 97 passed on commit `bf2f0a900127c0d1f786fbda21b86fc1f7cd07c6`.
+Doaa said when closing to 0% or opening to 100%, there is no time limit or time step. Working `controller/faucet.py` keeps closing at target 0, and keeps opening at target full travel, until a new target is needed. Those end drives do not block the main loop. Middle positions use timed steps, then both relays off, then a 3 second hold. Unit tests: 119 passed on commit `b32de88f3f88ed570fd3f0579088dc7dd10868df`.
 
 Two modes stay:
 
@@ -414,7 +415,9 @@ Do not write a cause as fact until those checks are done.
 - SPI wire check: Doaa answered. Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`. SO and SCK match the default SPI data-in and clock pins.
 - Unused SPI data-out pins: `X8` and `Y8` are not used. Sensor reads use chip select, clock, and data in only.
 - Timed valve rule: written in `controller/valve_rule.py`. Valve target was 0. Close relays stayed on. Live valve install test is still pending.
-- Valve ends: Doaa said closing to 0% or opening to 100% has no time limit or time step. The drive stays on until the temperature changes and the position needs to change, so the ends are sure. Working code does that. Close relays stayed on. This step did not write to the pyboard.
+- Valve ends: Doaa said closing to 0% or opening to 100% has no time limit or time step. The drive stays on until the temperature changes and the position needs to change, so the ends are sure. Working code does that.
+- Relay hold: close both on, open one on and one off, hold both off. After a middle step, hold 3 seconds.
+- Valve target: uses the set temperature and the lower limit 55. High limit 99 still caps the set.
 
 ### Still open
 

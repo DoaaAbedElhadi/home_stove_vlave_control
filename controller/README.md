@@ -8,13 +8,13 @@ This folder is the working code for the stove valve controller.
 
 - `tmp_set.py`: set-temperature code. Plus and minus pins were swapped after the live button test. Hold-to-repeat is included. The green display shows two set-temp digits, a blank third digit, and the mode on the right. The set temperature shows normally. HI or LO blinks only when a limit is hit.
 - `mode_switch.py`: 3-state mode hold. Middle keeps the latest stable mode. No latest mode yet: mode 1.
-- `valve_rule.py`: timed valve rule. At or below 55 closed. At or above 99 open. Between those, open in proportion. Clamp 0 to full travel.
+- `valve_rule.py`: timed valve rule. At or below 55 closed. At or above the set temperature open. Between those, open in proportion. Clamp 0 to full travel.
 - `max6675.py`: MAX6675 datasheet decode. Temperature bits, times 0.25. Open thermocouple (bit D2) is a fault. No old FACTOR/FIX correction.
 - `temp_sens.py`: live sensor reads use `max6675.py`. Display pins stay the same. No old FACTOR/FIX correction. If the sample thread stops, `get_temp` restarts it and reads in the main loop. Each read waits 250 ms after CS goes high, so the MAX6675 can finish a new conversion. The display shows the latest valid sample. It does not wait for a 30-sample average.
 - `config.py`: recovered values, plus `open_travel_time` and `close_travel_time`.
 - `main.py`: shows both sensor displays on start. Uses `valve_rule.py`.
-- `faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`. Target stays between 0 and full travel. Target 0 keeps closing with no time limit. Target full travel keeps opening with no time limit. Those end drives do not block the main loop. Middle positions still use timed steps.
-- `relay.py`: copy of the recovered module.
+- `faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`. Target stays between 0 and full travel. Target 0 keeps closing with no time limit. Target full travel keeps opening with no time limit. Those end drives do not block the main loop. Middle positions use timed steps, then both relays off, then a 3 second hold.
+- `relay.py`: copy of the recovered module. Relays on `X12` and `X11` are active-low. Close: both on. Open: `X12` on and `X11` off. Hold: both off.
 - `tm1637.py`: working display driver. `show()` writes all 4 digits. It does not blank first, so the displays stay steady.
 
 ## Pins used by `tmp_set.py`
@@ -30,6 +30,7 @@ This folder is the working code for the stove valve controller.
 - `X8` and `Y8` are not used. Sensor reads use chip select, clock, and data in only.
 - Display 1: CLK `Y1`, DIO `Y2`. Middle, red, sensor 1.
 - Display 2: CLK `X9`, DIO `X10`. Bottom, red, sensor 2.
+- Valve relays: `X12` and `X11`. Both active-low.
 
 ## Set temperature
 
