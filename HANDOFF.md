@@ -43,6 +43,7 @@ A normal room read does not print that line.
 - `temp_sens.py` prints the `S0` line only on a 0 or bad raw read. It does not print every sample.
 - File-byte save, counting `main.py` and `main.ok`: 29134 bytes. Cluster save on 512-byte blocks: 28160 bytes.
 - Last board free space was 3072. After this copy, estimated free space is about 31232 bytes, with `log.txt` still 3594 bytes. That is more than the 4096-byte log reserve.
+- Unit tests: 194 ran, 193 passed, 1 skipped, on commit `69dc86a38772d8241f8e69e4a879ab2aa0ee2285`. The skipped test needs the iMac truncated `main.py` backup.
 - This cloud run did not copy files to the pyboard.
 
 Pins stay the same:
