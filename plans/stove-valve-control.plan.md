@@ -363,7 +363,7 @@ Do this before any new code can run:
 8. Done in `controller/`: the timed valve rule is written. Unit tests passed. `main.py` ran and valve target was 0. Close relays stayed on. Live valve install test is still pending. Live log NEW around `-119` is clamped in the new rule.
 9. Display and mode fix is on the board. `main.py` is running. Later recorded reading: sensor 1 17, sensor 2 16. Valve target 0. Doaa still needs to confirm displays stay steady, HI/LO order, and middle switch holds last mode.
 10. Done in `controller/`: valve 0% keeps both relays on. Valve 100% opens for the remaining travel, then both relays off. The main loop still reads temperature. Middle positions still use timed steps. Unit tests passed. Close relays stayed on.
-11. Copy script keeps the pyboard clean. It copies only the controller modules. It keeps `boot.py` and `set_temp.txt`. It removes unused files. Unit tests: 124 passed on commit `312b10083a2fe8fbf8f95976549f080111f402d9`.
+11. Copy script keeps the pyboard clean. It copies only the controller modules. It keeps `boot.py` and `set_temp.txt`. It removes unused files before the copy. After each write it removes sidecar files. Unit tests: 124 passed on commit `e7fb30efe268149d65aaedf4b4de572da31f6c08`.
 
 What to check for the 0 reading:
 
