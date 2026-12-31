@@ -142,6 +142,7 @@ class BenchRelayTest(unittest.TestCase):
         source = open(path).read()
         self.assertIn("lambda t: 'SIM:' in t", source)
         self.assertIn('soft reboot', source)
+        self.assertIn('could not reach the pyboard REPL', source)
         self.assertNotIn("'NEW=>' in t or 'SIM:' in t", source)
 
 
