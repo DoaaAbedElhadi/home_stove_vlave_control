@@ -1,21 +1,3 @@
-# Small local log for offline debug.
-# File: /flash/log.txt on the pyboard.
-# Write the log on pyboard flash only.
-# Do not write the live log on the iMac.
-# Save only new log lines and errors.
-# Write when a value changes, or every interval_s seconds.
-# Do not write every main loop. That would fill the small flash.
-# Cap the file at max_bytes. Drop the oldest lines when it is full.
-# Keep a free-space reserve so the log cannot fill the flash.
-# The reserve must leave room for a log write after main.ok is on the board.
-# Compress the stored log only when that saves space.
-# This pyboard firmware can unpack zlib. It cannot compress.
-# On start, log boot.py and main.py sizes. A file check matters then.
-# Production can use USB only as a power supply, with the 220V supply.
-# Write the log in that case. USB power alone is not a USB host.
-# Skip flash writes only when a USB host is connected. The USB drive
-# and the board must not write the filesystem at the same time.
-
 from config import config
 
 try:
@@ -28,14 +10,9 @@ try:
 except ImportError:
     os = None
 
-# Marks a compressed log. Plain text logs do not start with this.
 COMPRESS_MARK = b'ZL1\n'
 
-
 def usb_host_connected():
-    # True when a computer is using USB serial.
-    # USB power alone can raise USB_VBUS. That is not a USB host.
-    # Production may use USB only as a power supply. Write the log then.
     try:
         import pyb
     except ImportError:
@@ -45,9 +22,7 @@ def usb_host_connected():
     except Exception:
         return False
 
-
 def flash_path(name):
-    # On the pyboard, files live under /flash. Computer tests have no /flash.
     if os is None:
         return name
     try:
@@ -56,13 +31,10 @@ def flash_path(name):
     except (OSError, AttributeError):
         return name
 
-
 def board_log_path():
     return flash_path(config.log.file)
 
-
 def file_size(path):
-    # Return the file size in bytes, or -1 if the file is missing.
     try:
         handle = open(path, 'rb')
     except OSError:
@@ -72,9 +44,7 @@ def file_size(path):
     finally:
         handle.close()
 
-
 def trim_text(text, max_bytes):
-    # Keep the newest bytes. Drop a partial first line when possible.
     if len(text) <= max_bytes:
         return text
     start = len(text) - max_bytes
@@ -83,18 +53,15 @@ def trim_text(text, max_bytes):
         return text[start:]
     return text[cut + 1:]
 
-
 def on_off(flag):
     if flag:
         return 'on'
     return 'off'
 
-
 def to_bytes(text):
     if isinstance(text, bytes):
         return text
     return text.encode('utf-8')
-
 
 def to_text(data):
     if isinstance(data, str):
@@ -104,9 +71,7 @@ def to_text(data):
     except Exception:
         return ''
 
-
 def compress_bytes(data):
-    # Return compressed bytes, or None when this firmware cannot compress.
     raw = to_bytes(data)
     try:
         import zlib
@@ -132,9 +97,7 @@ def compress_bytes(data):
         return None
     return None
 
-
 def decompress_bytes(data):
-    # Unpack a zlib stream. uzlib and zlib can both decompress on this board.
     try:
         import zlib
         return zlib.decompress(data)
@@ -146,9 +109,7 @@ def decompress_bytes(data):
     except Exception:
         return None
 
-
 def pack_log(text):
-    # Keep plain text unless compression makes a smaller file.
     raw = to_bytes(text)
     packed = compress_bytes(raw)
     if packed is None:
@@ -158,9 +119,7 @@ def pack_log(text):
         return stored
     return raw
 
-
 def unpack_log(data):
-    # Read plain text, or unpack a compressed log.
     if not data:
         return ''
     raw = to_bytes(data)
@@ -171,9 +130,7 @@ def unpack_log(data):
         return to_text(plain)
     return to_text(raw)
 
-
 def flash_free_bytes():
-    # Free bytes on pyboard flash. None when this is a computer test.
     if os is None:
         return None
     try:
@@ -183,9 +140,7 @@ def flash_free_bytes():
     block = info[1] or info[0]
     return info[3] * block
 
-
 class BoardLog():
-
     def __init__(
         self,
         path=None,
@@ -229,7 +184,6 @@ class BoardLog():
         )
 
     def reason_for(self, values, now, force_reason=None):
-        # None means skip this loop. Do not write every second.
         if force_reason:
             return force_reason
         if self.last_values is None:
@@ -288,7 +242,6 @@ class BoardLog():
         self.write_bytes(pack_log(text))
 
     def space_ok(self, extra_bytes):
-        # Skip a write when flash is too full. The log must not crash the board.
         free = self.free_fn()
         if free is None:
             return True
@@ -301,7 +254,6 @@ class BoardLog():
         return size
 
     def enforce_cap(self):
-        # Drop old lines when the stored file is over the cap.
         data = self.read_bytes()
         text = unpack_log(data)
         if len(data) <= self.max_bytes and len(text) <= self.max_bytes:
@@ -314,8 +266,6 @@ class BoardLog():
         return text
 
     def append_line(self, line):
-        # Save only the new line. Rewrite the file only to drop old lines
-        # or to store a smaller compressed copy.
         extra = len(line)
         if not self.space_ok(extra):
             self.enforce_cap()
@@ -337,7 +287,6 @@ class BoardLog():
         return True
 
     def write_file_sizes(self):
-        # A later file check can compare these sizes after a power cycle.
         if self.usb_fn():
             return False
         now = self.now()
@@ -353,7 +302,6 @@ class BoardLog():
             return False
 
     def write_error(self, message):
-        # Save one short error line. Do not write every loop.
         if self.usb_fn():
             return False
         text = str(message).replace('\n', ' ')
@@ -376,7 +324,6 @@ class BoardLog():
         relay_2_on,
         force_reason=None,
     ):
-        # Write when USB is only power. Skip writes while a USB host is connected.
         if self.usb_fn():
             return False
         now = self.now()

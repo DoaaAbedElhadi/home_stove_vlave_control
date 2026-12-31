@@ -100,8 +100,10 @@ class FaucetTravelTest(unittest.TestCase):
         handle = open(path, 'r')
         text = handle.read()
         handle.close()
-        self.assertIn('open_travel_time', text)
+        self.assertIn('target_position', text)
         self.assertNotIn('config.fau.range', text)
+        faucet = open(os.path.join(CONTROLLER, 'faucet.py'), 'r').read()
+        self.assertIn('open_travel_time', faucet)
 
 
 class FaucetEndDriveTest(unittest.TestCase):
@@ -214,8 +216,8 @@ class FaucetEndDriveTest(unittest.TestCase):
         text = handle.read()
         handle.close()
         self.assertIn('end_drive', text)
-        self.assertIn('no time limit', text)
-        self.assertIn('Valve 100%: both relays off.', text)
+        self.assertIn('if new_position == 0:', text)
+        self.assertIn('self._stop_drive()', text)
 
     def test_main_loop_reads_temperature_before_positioning(self):
         path = os.path.join(CONTROLLER, 'main.py')
@@ -300,11 +302,13 @@ class FaucetRelayHoldTest(unittest.TestCase):
         handle = open(path, 'r')
         text = handle.read()
         handle.close()
-        self.assertIn('Close: both relays on.', text)
-        self.assertIn('Open: one relay on and one relay off.', text)
-        self.assertIn('Hold: both relays off.', text)
-        self.assertIn('Valve 0%: both relays on.', text)
-        self.assertIn('Valve 100%: both relays off.', text)
+        self.assertIn('def _start_close_drive', text)
+        self.assertIn('def _start_open_drive', text)
+        self.assertIn('def _stop_drive', text)
+        self.assertIn('self.relay_1.activate()', text)
+        self.assertIn('self.relay_2.activate()', text)
+        self.assertIn('self.relay_1.deactivate()', text)
+        self.assertIn('self.relay_2.deactivate()', text)
         self.assertIn('X12', text)
         self.assertIn('X11', text)
 

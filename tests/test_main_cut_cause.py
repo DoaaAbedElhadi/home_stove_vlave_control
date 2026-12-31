@@ -21,6 +21,8 @@ class MainCutCauseTest(unittest.TestCase):
     def test_truncated_backup_is_prefix_of_full_file(self):
         report = cause.collect(board=os.path.join(ROOT, 'missing-board'))
         self.assertTrue(report['cut_is_whole_blocks'])
+        if report['truncated_backup'] is None:
+            self.skipTest('truncated backup is not on this computer')
         self.assertEqual(report['truncated_backup']['size'], 5120)
         self.assertTrue(report['truncated_is_prefix'])
         self.assertFalse(report['controller_writes_main'])

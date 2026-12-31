@@ -1,20 +1,3 @@
-# Set temperature control for the stove valve.
-# There is no old tmp_set.py to restore. This is new code.
-#
-# Live button test found plus and minus swapped on the first pin names.
-# Plus button: Y12 and 5V. A press reads high.
-# Minus button: Y11 and 5V. A press reads high.
-# Display 3: clock Y3, data Y4. This display shows the set temperature.
-# Set temp is 40 to 99, so two digits. The third digit stays off.
-# The rightmost digit shows the mode: 1 for one sensor, 2 for two sensors.
-# Set temp stays between 40 and 99.
-# Last set point is saved in set_temp.txt and read on start.
-# Hold a button to keep changing the set temperature.
-# Show the set temperature normally.
-# Above 99: blink HI 3 times, with 0.5 seconds between each blink, then show 99.
-# Below 40: blink LO 3 times, with 0.5 seconds between each blink, then show 40.
-# HI and LO blink only when a limit is hit. The set temperature stays on otherwise.
-
 from config import config
 
 try:
@@ -37,19 +20,14 @@ try:
 except ImportError:
     _thread = None
 
-
 def default_now():
-    # Pyboard uses ticks_ms. Computer tests can use monotonic.
     if ticks_ms is not None:
         return ticks_ms() / 1000.0
     if monotonic is None:
         return 0
     return monotonic()
 
-
 class SetTempControl:
-    """Set-temp rules with no board pins. Tests use this class."""
-
     def __init__(
         self,
         path,
@@ -91,17 +69,14 @@ class SetTempControl:
         self.load()
 
     def set_mode(self, mode, show=True):
-        # Mode digit is 1 for one sensor, 2 for two sensors.
         new_mode = 2 if int(mode) == 2 else 1
         changed = new_mode != self.mode
         self.mode = new_mode
-        # Do not redraw when the mode did not change. That kept the
-        # green display flashing. Also do not redraw during a HI/LO blink.
+
         if show and changed and not self._blinking:
             self.show_temp()
 
     def display_text(self, left):
-        # Two characters, third digit off, mode on the rightmost digit.
         text = str(left)
         if len(text) < 2:
             text = '{:>2}'.format(text)
@@ -131,8 +106,6 @@ class SetTempControl:
         self._dirty = False
 
     def show_temp(self, force=False):
-        # Normal view: the set temperature. Skip a rewrite of the same text
-        # so the display stays steady.
         if self._blinking and not force:
             return
         text = self.display_text('{:2d}'.format(self.set_temp))
@@ -142,8 +115,6 @@ class SetTempControl:
         self._last_shown = text
 
     def blink(self, text):
-        # Blink means show the text, then blank, this many times.
-        # 0.5 seconds is the gap between each blink.
         shown = self.display_text(text)
         count = 0
         while count < self.blink_times:
@@ -155,7 +126,6 @@ class SetTempControl:
             count += 1
 
     def blink_limit(self, text):
-        # Show the set temperature, blink HI or LO, then return to the set temperature.
         self.show_temp(force=True)
         self._blinking = True
         try:
@@ -198,7 +168,6 @@ class SetTempControl:
         self.show_temp()
 
     def reload_from_file(self):
-        # Bench test only. Read a saved set point with no HI/LO blink.
         text = self.read_saved_text().strip()
         if text == '':
             return self.set_temp
@@ -248,14 +217,13 @@ class SetTempControl:
     def _repeat_due(self, now, held_since, last_step):
         if held_since is None or last_step is None:
             return False
-        # Small slack so 0.2 second steps still count after float rounding.
+
         slack = 0.000001
         if (now - held_since) + slack < self.hold_delay:
             return False
         return (now - last_step) + slack >= self.hold_repeat
 
     def poll(self, plus_down, minus_down, now=None):
-        # First press steps once. Holding the button keeps stepping after hold_delay.
         if now is None:
             now = self.now_fn()
         plus_edge = plus_down and not self._plus_was_down
@@ -277,7 +245,7 @@ class SetTempControl:
             self.change(1, blink_limit=True, save=False)
         elif plus_down and self._repeat_due(now, self._plus_held_since, self._plus_last_step):
             self._plus_last_step = now
-            # Hold at the limit should not blink HI or LO on every repeat.
+
             self.change(1, blink_limit=False, save=False)
         elif not plus_down:
             self._plus_held_since = None
@@ -298,10 +266,7 @@ class SetTempControl:
             self.save()
         return self.set_temp
 
-
 class TMPSET:
-    """Board wrapper. main.py imports this name."""
-
     PLUS_PIN = 'Y12'
     MINUS_PIN = 'Y11'
     DISPLAY_CLK = 'Y3'
@@ -345,7 +310,6 @@ class TMPSET:
         from machine import Pin
         from tm1637 import TM1637
 
-        # Buttons join the pin to 5V, so use pull-down and treat high as pressed.
         self.plus = Pin(getattr(Pin.board, self.PLUS_PIN), Pin.IN, Pin.PULL_DOWN)
         self.minus = Pin(getattr(Pin.board, self.MINUS_PIN), Pin.IN, Pin.PULL_DOWN)
         self.display = TM1637(
@@ -372,7 +336,6 @@ class TMPSET:
             self.sleep_fn(config.tmp_set.sample_interval)
 
     def _sim_mode(self):
-        # Bench test writes sim_temp.txt. Missing file keeps the normal path.
         try:
             handle = open('sim_temp.txt', 'r')
         except OSError:
@@ -381,9 +344,8 @@ class TMPSET:
         return True
 
     def get_temp(self):
-        # main.py calls this each loop. Poll here too, in case the thread is off.
         self.poll()
-        # Sim mode can reload set_temp.txt. The bench sequence still wins in main.py.
+
         if self._sim_mode():
             self.control.reload_from_file()
         return self.control.set_temp
