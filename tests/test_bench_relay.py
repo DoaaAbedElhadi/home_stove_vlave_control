@@ -131,6 +131,7 @@ class BenchRelayTest(unittest.TestCase):
         self.assertIn('Do not rewrite the file while running.', source)
         self.assertIn('bench_step_started_at', source)
         self.assertIn('BENCH:', source)
+        self.assertIn('The bench sequence set point must win.', source)
 
     def test_tmp_set_reloads_set_temp_only_in_sim_mode(self):
         path = os.path.join(CONTROLLER, 'tmp_set.py')
