@@ -30,11 +30,13 @@ This folder is the working code for the stove valve controller.
 - `X8` and `Y8` are not used. Sensor reads use chip select, clock, and data in only.
 - Display 1: CLK `Y1`, DIO `Y2`. Middle, red, sensor 1.
 - Display 2: CLK `X9`, DIO `X10`. Bottom, red, sensor 2.
-- Valve relays: `X12` and `X11`. Both active-low.
+- Valve relays: relay 1 `X12`, relay 2 `X11`. Both active-low.
+- Relay 1 / `X12` goes to L1. Relay 2 / `X11` goes to the switched control. N is connected directly.
 
 ## Set temperature
 
 - Stays between 40 and 99
+- Live set temperature is 61. Doaa said 61 is OK
 - Plus increases. Minus decreases. Hold keeps changing the value
 - Saved in `set_temp.txt` and read on start
 - Empty file: start at 75 and blink 3 times

@@ -2,6 +2,44 @@
 
 The controller is treated as standalone for now. It does not need the iMac. iPad control was not added.
 
+## Current status
+
+Date: 2026-12-31.
+
+This step records the current status. It does not change controller code. Nothing was written to the pyboard.
+
+- Lower limit is 40. High limit is 99.
+- Live set temperature is 61. Doaa said 61 is OK.
+- Freeze looks fixed. Displays follow temperature.
+- Faster display shows the latest sample about every 0.25 s.
+- Calibration is still open. Doaa is not fully sure about `c_sens`. No offset was added.
+- Relay rules:
+  - Close and 0%: both relays on.
+  - Open: relay 1 on `X12` on, relay 2 on `X11` off.
+  - Hold, and 100% after travel: both off.
+  - Middle move waits the step time, then both off, then hold 3 s.
+- Travel time is 105 s. Step time for 1 degree = `105 / (set - low)`.
+- Live set 61 and low 40 give `105 / 21 = 5` seconds per degree.
+- Relay 1 / `X12` goes to L1. Relay 2 / `X11` goes to the switched control. N is connected directly.
+- Doaa confirmed relay 1 on and relay 2 off when only `X12` was on.
+- Bench relay cases with fake sensors passed.
+- Live system test is next. Doaa will take the board to the heating system.
+- The board is ready for that live test.
+
+Pins stay the same:
+
+- Relays: relay 1 `X12`, relay 2 `X11`. Both active-low.
+- Relay 1 / `X12` goes to L1. Relay 2 / `X11` goes to the switched control. N is connected directly.
+- Sensor 1: chip select `X5`, SO `X7`, SCK `X6`, SPI(1). Display CLK `Y1`, DIO `Y2`.
+- Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`, SPI(2). Display CLK `X9`, DIO `X10`.
+- Set display: clock `Y3`, data `Y4`.
+- Mode: `X1`.
+- Plus button: `Y12` and `5V`. Minus button: `Y11` and `5V`.
+
+How to test: watch the middle and bottom displays. They should follow temperature. A new whole degree should show about every 0.25 s. Close and 0% should keep both relays on. Open should keep relay 1 on `X12` on and relay 2 on `X11` off. After a middle step, both relays should turn off, then hold 3 s. At 100%, after the open travel, both relays should turn off. Bench test script: `python3 scripts/run_bench_relay_test.py BACKUP_DIR LOG_PATH`. Computer tests: `python3 scripts/run_unit_tests.py`. The live system test is next. This is not a calibration.
+
+Earlier relay-identify notes stay below.
+
 ## What changed in this step
 
 Doaa identified the relays. With `X12` on and `X11` off, relay 1 was on and relay 2 was off.
@@ -57,7 +95,7 @@ Pins stay the same:
 
 How to test: `python3 scripts/run_unit_tests.py`. After the board copy, run `python3 scripts/check_board_limits.py LOG_PATH`. The board config should show lower limit 40 and high limit 99. `main.py` should be running. The green display should show the saved set temperature. Try minus until 40. One more minus should blink LO and return to 40. Water at or below 40 should keep the valve closed. Water between 40 and the set temperature should open the valve in part. This is not a calibration. Doaa still needs to run the board with the system.
 
-Board copy on 2026-12-31 after commit `b5dd3fb427b04b28a7c16cd9e77a1afb296a1f4b`. Backup: `/Users/tahamassalha/stove_valve/recovered-pyboard/before-lower-limit-40/`. Copy used `python3 scripts/copy_controller_to_pyboard.py`. Read-back hashes matched. The board kept only the controller modules, `boot.py`, and `set_temp.txt`. Board `config.py` shows lower limit 40 and high limit 99. Saved `set_temp.txt` is 60. Soft reboot ran the new `main.py`. Start close used both relays on, then both relays off. After start close, sensor 1 was 28, sensor 2 was 32, serial `SET: 61`, `NEW=>0`, and both close relays stayed on. That matches target 0 below the lower limit 40. `main.py` was left running. Check script: `python3 scripts/check_board_limits.py`. Unit tests: 142 passed. This serial watch saw pin lines only. It did not watch relay clicks or valve motion. The valve was not connected to mains by this step. No temperature offset. The live serial set value 61 and the saved file 60 did not match. Doaa should look at the green display.
+Board copy on 2026-12-31 after commit `b5dd3fb427b04b28a7c16cd9e77a1afb296a1f4b`. Backup: `/Users/tahamassalha/stove_valve/recovered-pyboard/before-lower-limit-40/`. Copy used `python3 scripts/copy_controller_to_pyboard.py`. Read-back hashes matched. The board kept only the controller modules, `boot.py`, and `set_temp.txt`. Board `config.py` shows lower limit 40 and high limit 99. Saved `set_temp.txt` is 60. Soft reboot ran the new `main.py`. Start close used both relays on, then both relays off. After start close, sensor 1 was 28, sensor 2 was 32, serial `SET: 61`, `NEW=>0`, and both close relays stayed on. That matches target 0 below the lower limit 40. `main.py` was left running. Check script: `python3 scripts/check_board_limits.py`. Unit tests: 142 passed. This serial watch saw pin lines only. It did not watch relay clicks or valve motion. The valve was not connected to mains by this step. No temperature offset. The live serial set value was 61. The saved file was 60. Doaa later said live set 61 is OK.
 
 Earlier formula-note notes stay below.
 
@@ -382,7 +420,7 @@ Live readings after the freeze fix and the faster display change, 2026-12-31:
 
 Displays follow `c_sens` up and down. Freeze looks fixed. Faster display is in use. Most gaps are about 1 to 3 degrees. Cold start was high (16.2 vs 20 and 19). Gap is not constant, so calibration stays open.
 
-This is a recorded reading only. It is not a calibration fix. Do not invent an offset from these numbers. Calibration stays pending. See `docs/sensor-check.md`.
+This is a recorded reading only. It is not a calibration fix. Do not invent an offset from these numbers. Calibration stays pending. Doaa is not fully sure about `c_sens`. No offset was added. See `docs/sensor-check.md`.
 
 ## Working code folder
 
@@ -465,7 +503,7 @@ Still in `recovered-pyboard/`:
 
 ## How to test
 
-The lower limit is 40. The high limit is 99. The clean copy script is in `scripts/copy_controller_to_pyboard.py`. After the board copy, run `python3 scripts/check_board_limits.py LOG_PATH`. Watch the relay serial lines. At or below 40, both close relays stay on. A middle target should open or close, then both relays off, then wait 3 seconds. At 100%, after the open travel, both relays should turn off. Changing the set temperature should change the valve target. After the copy, the board should keep only the controller modules, `boot.py`, and `set_temp.txt`. Do not connect the valve to mains if that is unsafe. This is not a calibration.
+The lower limit is 40. The high limit is 99. Live set temperature is 61. Doaa said 61 is OK. The clean copy script is in `scripts/copy_controller_to_pyboard.py`. After the board copy, run `python3 scripts/check_board_limits.py LOG_PATH`. Watch the relay serial lines. At or below 40, both close relays stay on. A middle target should open or close, then both relays off, then wait 3 seconds. At 100%, after the open travel, both relays should turn off. Changing the set temperature should change the valve target. After the copy, the board should keep only the controller modules, `boot.py`, and `set_temp.txt`. Bench relay cases with fake sensors passed. The live system test is next. Doaa will take the board to the heating system. The board is ready for that live test. This is not a calibration.
 
 Computer tests, no pyboard:
 
@@ -501,4 +539,7 @@ When a later session is allowed to copy files to the board:
 19. Cold-water check: other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15. Record only. Do not invent an offset.
 20. Later recorded reading: `c_sens` 13.8, sensor 1 17, sensor 2 16. Close relays stayed on. Record only. Do not invent an offset.
 21. Live readings after the freeze fix and the faster display change: displays followed `c_sens` up and down, from 16.2 to 63.5. Most gaps were about 1 to 3 degrees. Cold start was high (16.2 vs 20 and 19). Gap is not constant. Record only. Do not invent an offset.
-22. Do not treat this as a working release until Doaa checks the new board copy.
+22. Freeze looks fixed. Displays follow temperature. Faster display shows the latest sample about every 0.25 s.
+23. Calibration is still open. Doaa is not fully sure about `c_sens`. No offset was added.
+24. Bench relay cases with fake sensors passed. Live system test is next. The board is ready for that live test.
+25. Do not treat this as a working release until Doaa runs the live system test.
