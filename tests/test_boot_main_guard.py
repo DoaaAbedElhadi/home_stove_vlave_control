@@ -99,6 +99,18 @@ class BootMainGuardTest(unittest.TestCase):
         state = load_boot(usb_connected=False)
         self.assertEqual(state['main'], 'no_main.py')
 
+    def test_usb_power_alone_still_restores_short_main(self):
+        # USB_VBUS can be high from USB power. That is not a USB host.
+        write_bytes('main.py', self.full[:5120])
+        write_bytes('main.ok', self.full)
+        state = load_boot(usb_connected=False)
+        self.assertEqual(open('main.py', 'rb').read(), self.full)
+        self.assertEqual(state['main'], 'main.py')
+        text = open(BOOT).read()
+        self.assertNotIn('pyb.Pin.board.USB_VBUS', text)
+        self.assertIn('USB_VCP().isconnected()', text)
+        self.assertIn('USB power alone', text)
+
 
 if __name__ == '__main__':
     unittest.main()

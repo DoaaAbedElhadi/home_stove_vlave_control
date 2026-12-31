@@ -3,6 +3,7 @@
 # Does not write board files. Does not reboot.
 # Does not keep a live copy of the log on the iMac.
 # Use this after Doaa brings the board back and plugs in USB.
+# Production may use USB only as a power supply. The board still writes log.txt then.
 # If the board stored a compressed log, unpack it for reading.
 
 import os

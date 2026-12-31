@@ -8,6 +8,8 @@ Date: 2026-12-31.
 
 Doaa said `main.py` was OK until she disconnected power. After that it was cut short. This step checked the cause and added a boot guard. The small log stays. Cap is still 4096 bytes.
 
+Doaa also confirmed: in production USB is used only as a power supply, together with the 220V supply. The log must still be written in that case. USB power alone is not a USB host.
+
 The exact event that cut `main.py` after the lamp power cycle is still not proven.
 
 What is proven:
@@ -23,25 +25,25 @@ What is proven:
 What now helps prevent a short `main.py` from running:
 
 - `boot.py` checks that `main.py` ends with `# MAIN_FILE_END`.
-- If the file is short and USB is not connected, `boot.py` restores `main.py` from `main.ok`.
-- If USB is connected, or `main.ok` is missing, `boot.py` prints `BOOT: main.py cut` and `BOOT: refuse short main.py`. It does not run the short file.
+- If the file is short and a computer is not using USB serial, `boot.py` restores `main.py` from `main.ok`. USB power alone still allows that restore.
+- If a computer is using USB serial, or `main.ok` is missing, `boot.py` prints `BOOT: main.py cut` and `BOOT: refuse short main.py`. It does not run the short file.
 - A USB read error does not stop `boot.py`.
 - Copy checks free space before a write. It does not remove the old file first.
 - If a copy leaves `main.py` short, copy tries to restore it from `main.ok`.
 - Serial restore checks each written file size. If flash has no space, it formats, then writes the files again. It keeps `set_temp.txt` and `log.txt` when those files can still be read.
-- The log stays small. Cap 4096 bytes. Keep 8192 free bytes. Do not write the log while USB is connected.
+- The log stays small. Cap 4096 bytes. Keep 8192 free bytes. USB power alone still writes the log. A computer using USB serial still skips log writes.
 
 What changed:
 
-- `boot.py` is 3929 bytes. It keeps the known good copy in `main.ok`.
+- `boot.py` is 3960 bytes. It keeps the known good copy in `main.ok`.
 - Copy keeps `main.ok`, `log.txt`, `set_temp.txt`, and `boot.py`.
 - Cause check: `python3 scripts/check_main_cut_cause.py LOG_PATH`.
 - Board restore test: `python3 scripts/test_main_restore_on_board.py BACKUP_DIR LOG_PATH`.
 - Unit tests: 187 passed on commit `3c927a1761189748688c3d1c5d379b10d580882d`.
-- After restore, board files matched the repo. `main.py` is 9423 bytes. `boot.py` is 3929 bytes. `main.ok` is 9423 bytes.
+- After restore, board files matched the repo. `main.py` is 9423 bytes. `boot.py` is 3960 bytes. `main.ok` is 9423 bytes.
 - Controller ran. SET 61. Sensors about 25 and 23. Target 0. Both relays on.
 - Sensor 2 printed 0 once on the first sample after reboot, then 22 and 23. Record only.
-- USB was connected during this check, so `log.txt` stayed empty. Live runs have no USB, so the board will write the log then.
+- The iMac was using USB serial during this check, so `log.txt` stayed empty. Production USB power still writes the log.
 - Free space after restore: used 89600, free 8192, total 97792.
 - Backup before serial restore: `/Users/tahamassalha/stove_valve/recovered-pyboard/before-short-main-serial-restore-2026-12-31/`
 - After a power cycle, run `python3 scripts/check_board_files.py`. If `main.py` is short, back up, then copy or restore over serial.
@@ -63,9 +65,19 @@ Pins stay the same:
 - Mode: `X1`.
 - Plus button: `Y12` and `5V`. Minus button: `Y11` and `5V`.
 
-How to test: `python3 scripts/run_unit_tests.py`. Measure space with `python3 scripts/check_board_space.py LOG_PATH`. After a board copy, run `python3 scripts/check_board_files.py LOG_PATH` and `python3 scripts/check_board_limits.py LOG_PATH`. Check a short file with `python3 scripts/check_main_cut_cause.py LOG_PATH`. `main.py` should print `SET` and sensor lines. Then run `python3 scripts/read_board_log.py`. `log.txt` should show set, both sensors, target, relay states, and `why=`. After a live run, bring the board back, plug USB, and read `log.txt`. Eject the board drive before unplugging USB. Do not keep USB and the external supply connected together. This is not a calibration.
+How to test: `python3 scripts/run_unit_tests.py`. Measure space with `python3 scripts/check_board_space.py LOG_PATH`. After a board copy, run `python3 scripts/check_board_files.py LOG_PATH` and `python3 scripts/check_board_limits.py LOG_PATH`. Check a short file with `python3 scripts/check_main_cut_cause.py LOG_PATH`. `main.py` should print `SET` and sensor lines. Then run `python3 scripts/read_board_log.py`. With USB used only as power, `log.txt` should show set, both sensors, target, relay states, and `why=`. If the iMac is using USB, the log may stay as it was, because a USB host still skips writes. After a live run, bring the board back, plug USB, and read `log.txt`. Eject the board drive before unplugging USB. This is not a calibration.
 
 Earlier current-status notes stay below.
+
+## Earlier USB power log status
+
+Date: 2026-12-31.
+
+Doaa confirmed: in production USB is used only as a power supply, together with the 220V supply. The log must still be written in that case.
+
+This step changed the log so USB power alone does not skip `/flash/log.txt`. A USB host is a computer using USB serial. USB power alone is not a host.
+
+## Earlier lamp power-cycle status
 
 Doaa connected 2 LED lamps, one on each relay. She used only the external power supply, with USB disconnected. Then she disconnected the power supply and connected it again. She thought `boot.py` was corrupted again.
 

@@ -15,10 +15,11 @@
 # USB drive mode stays on so files can still be copied later.
 #
 # On boot, check main.py. A short file must not run.
-# If USB is not connected, restore main.py from main.ok when that copy is good.
+# If a computer is not using USB serial, restore main.py from main.ok
+# when that copy is good. USB power alone is not a USB host.
 # If restore cannot run, refuse to start main.py.
 # A USB read error must not stop boot.py. Do not treat that as a cut.
-# Do not write flash while USB is connected.
+# Do not write flash while a USB host is connected.
 
 import pyb
 
@@ -29,15 +30,11 @@ REFUSE_MAIN = 'no_main.py'
 
 
 def usb_host_connected():
-    # True when a USB host is connected. Live heating runs have no USB.
+    # True when a computer is using USB serial.
+    # USB power alone can raise USB_VBUS. That is not a USB host.
+    # Production may use USB only as a power supply. Restore main.py then.
     try:
-        if pyb.USB_VCP().isconnected():
-            return True
-    except Exception:
-        pass
-    try:
-        pin = pyb.Pin(pyb.Pin.board.USB_VBUS, pyb.Pin.IN)
-        return pin.value() == 1
+        return bool(pyb.USB_VCP().isconnected())
     except Exception:
         return False
 
@@ -95,7 +92,7 @@ def save_good_copy(data):
 
 
 def restore_main():
-    # Copy main.ok back to main.py. Used after a power cycle with no USB.
+    # Copy main.ok back to main.py. Used after a power cycle with no USB host.
     good = read_bytes(GOOD_COPY)
     if not is_complete(good):
         return False
