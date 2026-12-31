@@ -204,6 +204,8 @@ class BoardLogTest(unittest.TestCase):
         self.assertIn('BOOT: main.py cut', text)
         self.assertIn('A USB read error must not stop boot.py', text)
         self.assertIn('# MAIN_FILE_END', text)
+        self.assertIn('main.ok', text)
+        self.assertIn('BOOT: refuse short main.py', text)
         main_text = open(os.path.join(CONTROLLER, 'main.py')).read()
         self.assertTrue(main_text.rstrip().endswith('# MAIN_FILE_END'))
         self.assertIn('self.log.write_error(', main_text)

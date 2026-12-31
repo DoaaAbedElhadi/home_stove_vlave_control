@@ -46,6 +46,7 @@ class CopyScriptTest(unittest.TestCase):
         self.assertIn('boot.py', copy_script.KEEP)
         self.assertIn('set_temp.txt', copy_script.KEEP)
         self.assertIn('log.txt', copy_script.KEEP)
+        self.assertIn('main.ok', copy_script.KEEP)
         self.assertNotIn('last_tmp.txt', copy_script.KEEP)
 
     def test_boot_needs_restore_for_missing_ff_and_wrong_bytes(self):
@@ -82,6 +83,10 @@ class CopyScriptTest(unittest.TestCase):
         )
         self.assertEqual(open(os.path.join(board, 'set_temp.txt'), 'rb').read(), b'60\n')
         self.assertTrue(os.path.exists(os.path.join(board, 'log.txt')))
+        self.assertEqual(
+            open(os.path.join(board, 'main.ok'), 'rb').read(),
+            open(os.path.join(CONTROLLER, 'main.py'), 'rb').read(),
+        )
         self.assertFalse(os.path.exists(os.path.join(board, 'last_tmp.txt')))
         self.assertFalse(os.path.exists(os.path.join(board, 'old_extra.py')))
         self.assertFalse(os.path.exists(os.path.join(board, '._faucet.py')))

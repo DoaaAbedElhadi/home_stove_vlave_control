@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # Fixed script: back up pyboard files, then copy controller code.
 # Copy only the working controller modules and the known good boot.py.
-# Keep set_temp.txt and log.txt.
+# Keep set_temp.txt, log.txt, and main.ok.
+# After a good copy, write main.ok as the known good main.py.
 # Restore boot.py from the repo when it is missing, all 0xFF, or different.
 # Remove unused files so the small pyboard flash stays clean.
 # After a copy, eject or remount before trusting Mac file sizes.
@@ -41,10 +42,12 @@ FILES = [
 ]
 # boot.py starts the board. set_temp.txt holds the saved set temperature.
 # log.txt is the small offline debug log. Keep it across copies.
+# main.ok is the known good main.py. boot.py can restore from it.
 KEEP = FILES + [
     'boot.py',
     'set_temp.txt',
     'log.txt',
+    'main.ok',
 ]
 
 
@@ -140,6 +143,23 @@ def copy_controller(board=None):
         print('copied {} {}'.format(name, sha256(src)))
 
 
+def copy_main_ok(board=None):
+    # Write the known good main.py copy used by boot.py restore.
+    if board is None:
+        board = BOARD
+    src = os.path.join(CONTROLLER, 'main.py')
+    dst = os.path.join(board, 'main.ok')
+    try:
+        write_file(src, dst)
+    except OSError:
+        remove_unused(board)
+        write_file(src, dst)
+    remove_unused(board)
+    if sha256(src) != sha256(dst):
+        raise SystemExit('copy hash mismatch: main.ok')
+    print('copied main.ok {}'.format(sha256(src)))
+
+
 def boot_needs_restore(board=None):
     # True when boot.py is missing, empty, all 0xFF, or not the repo file.
     if board is None:
@@ -181,6 +201,9 @@ def read_back(board=None):
         dst = os.path.join(board, name)
         if sha256(src) != sha256(dst):
             raise SystemExit('read-back mismatch: ' + name)
+    main_ok = os.path.join(board, 'main.ok')
+    if sha256(os.path.join(CONTROLLER, 'main.py')) != sha256(main_ok):
+        raise SystemExit('read-back mismatch: main.ok')
     leftover = [name for name in os.listdir(board) if name not in KEEP]
     if leftover:
         raise SystemExit('unused files remain: ' + ', '.join(sorted(leftover)))
@@ -217,6 +240,7 @@ def copy_to_board(backup_dir, board=None):
         print('boot.py needs restore')
     copy_boot(board)
     copy_controller(board)
+    copy_main_ok(board)
     keep_log_file(board)
     remove_unused(board)
     read_back(board)

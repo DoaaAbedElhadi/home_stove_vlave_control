@@ -19,6 +19,7 @@ class RestoreSerialTest(unittest.TestCase):
         self.assertIn('log.py', copy_script.FILES)
         self.assertIn('log.txt', copy_script.KEEP)
         self.assertIn('set_temp.txt', copy_script.KEEP)
+        self.assertIn('main.ok', copy_script.KEEP)
 
     def test_serial_restore_source_turns_usb_drive_off_then_on(self):
         path = os.path.join(SCRIPTS, 'restore_board_over_serial.py')

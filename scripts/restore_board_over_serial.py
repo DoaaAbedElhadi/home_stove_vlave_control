@@ -191,6 +191,7 @@ def restore_over_serial(log_path=None):
         write_file_raw(fd, 'boot.py', BOOT, log)
         for name in copy_script.FILES:
             write_file_raw(fd, name, os.path.join(CONTROLLER, name), log)
+        write_file_raw(fd, 'main.ok', os.path.join(CONTROLLER, 'main.py'), log)
         raw_exec(
             fd,
             "keep=%r\n"
