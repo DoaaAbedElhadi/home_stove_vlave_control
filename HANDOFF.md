@@ -4,6 +4,39 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
+Doaa asked to save the valve step time formula in the docs, so it is easy to refer to later.
+
+The formula note is in `docs/valve-step-time.md`.
+
+```
+position = (measured_temp - low_temp) / (set_temp - low_temp) * open_travel_time
+```
+
+- `open_travel_time` is 105 seconds
+- `close_travel_time` is 105 seconds
+- Step time for 1 degree = `open_travel_time / (set_temp - low_temp)`
+- Example: low 40 and set 55 gives `105 / 15 = 7` seconds per degree
+- At the low temperature the valve is closed
+- At the set temperature the valve is fully open
+- The live board low is still 55 unless it is changed
+
+The example with low 40 is only a formula example. It is not the live board low.
+
+This step writes docs only. Valve code was not changed. Nothing was written to the pyboard. The valve was not run.
+
+Pins stay the same:
+
+- Relays: `X12` and `X11`. Both active-low.
+- Sensor 1: chip select `X5`, SO `X7`, SCK `X6`, SPI(1). Display CLK `Y1`, DIO `Y2`.
+- Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`, SPI(2). Display CLK `X9`, DIO `X10`.
+- Set display: clock `Y3`, data `Y4`.
+- Mode: `X1`.
+- Plus button: `Y12` and `5V`. Minus button: `Y11` and `5V`.
+
+How to test: read `docs/valve-step-time.md`. Check the formula, the 105 second travel times, and the example `105 / 15 = 7`. The live board low is still 55. Computer tests, if needed: `python3 scripts/run_unit_tests.py`. This is not a calibration. Do not treat this docs step as a board release.
+
+Earlier clean-copy notes stay below.
+
 Doaa asked to keep the pyboard storage clean. Copy only the relevant controller files. Remove unused files. Use a fixed script for the copy and for tests. The board has little space.
 
 The copy script is `python3 scripts/copy_controller_to_pyboard.py BACKUP_DIR`.
@@ -212,6 +245,20 @@ Displays should stay steady. They should not flash on each refresh.
 - Code: `controller/mode_switch.py`
 
 ## Valve rule
+
+The step time formula is also in `docs/valve-step-time.md`.
+
+```
+position = (measured_temp - low_temp) / (set_temp - low_temp) * open_travel_time
+```
+
+- `open_travel_time` is 105 seconds
+- `close_travel_time` is 105 seconds
+- Step time for 1 degree = `open_travel_time / (set_temp - low_temp)`
+- Example: low 40 and set 55 gives `105 / 15 = 7` seconds per degree
+- At the low temperature the valve is closed
+- At the set temperature the valve is fully open
+- The live board low is still 55 unless it is changed
 
 - The valve acts from the set temperature and the lower limit
 - At or below 55: position 0, closed
