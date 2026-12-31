@@ -362,7 +362,7 @@ Do this before any new code can run:
 7. Done. MAX6675 decode module is written and connected in `controller/temp_sens.py`. Recovered `temp_sens.py` is unchanged.
 8. Done in `controller/`: the timed valve rule is written. Unit tests passed. `main.py` ran and valve target was 0. Close relays stayed on. Live valve install test is still pending. Live log NEW around `-119` is clamped in the new rule.
 9. Display and mode fix is on the board. `main.py` is running. Later recorded reading: sensor 1 17, sensor 2 16. Valve target 0. Doaa still needs to confirm displays stay steady, HI/LO order, and middle switch holds last mode.
-10. Done in `controller/`: target 0 keeps closing with no time limit, and target 100% keeps opening with no time limit, until a new target is needed. The main loop still reads temperature. Middle positions still use timed steps. Unit tests passed. Close relays stayed on. This step did not write to the pyboard.
+10. Done in `controller/`: valve 0% keeps both relays on. Valve 100% opens for the remaining travel, then both relays off. The main loop still reads temperature. Middle positions still use timed steps. Unit tests passed. Close relays stayed on.
 
 What to check for the 0 reading:
 
