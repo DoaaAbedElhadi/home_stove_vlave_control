@@ -75,6 +75,17 @@ class FaucetTravelTest(unittest.TestCase):
         self.assertTrue(self.relay_1.active)
         self.assertTrue(self.relay_2.active)
 
+    def test_relay_states_follow_close_open_and_hold(self):
+        fau = self.make_fau(close_on_start=False)
+        fau.positioning(0)
+        self.assertEqual(fau.relay_states(), (True, True))
+        fau.positioning(40)
+        self.assertEqual(fau.relay_states(), (False, False))
+        fau.current_position = 105
+        fau.hold_until = None
+        fau.positioning(105)
+        self.assertEqual(fau.relay_states(), (False, False))
+
     def test_faucet_source_uses_two_travel_names(self):
         path = os.path.join(CONTROLLER, 'faucet.py')
         handle = open(path, 'r')

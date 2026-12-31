@@ -27,6 +27,7 @@ class CopyScriptTest(unittest.TestCase):
             [
                 'config.py',
                 'faucet.py',
+                'log.py',
                 'main.py',
                 'max6675.py',
                 'mode_switch.py',
@@ -44,6 +45,7 @@ class CopyScriptTest(unittest.TestCase):
     def test_keep_list_holds_boot_and_set_temp(self):
         self.assertIn('boot.py', copy_script.KEEP)
         self.assertIn('set_temp.txt', copy_script.KEEP)
+        self.assertIn('log.txt', copy_script.KEEP)
         self.assertNotIn('last_tmp.txt', copy_script.KEEP)
 
     def test_boot_needs_restore_for_missing_ff_and_wrong_bytes(self):
@@ -79,6 +81,7 @@ class CopyScriptTest(unittest.TestCase):
             open(copy_script.BOOT, 'rb').read(),
         )
         self.assertEqual(open(os.path.join(board, 'set_temp.txt'), 'rb').read(), b'60\n')
+        self.assertTrue(os.path.exists(os.path.join(board, 'log.txt')))
         self.assertFalse(os.path.exists(os.path.join(board, 'last_tmp.txt')))
         self.assertFalse(os.path.exists(os.path.join(board, 'old_extra.py')))
         self.assertFalse(os.path.exists(os.path.join(board, '._faucet.py')))
@@ -99,3 +102,15 @@ class CopyScriptTest(unittest.TestCase):
         self.assertIn('Remove unused files', text)
         self.assertIn('Remove unused files before the copy', text)
         self.assertIn('Does not copy README.md or __pycache__.', text)
+
+    def test_copy_keeps_an_existing_log(self):
+        board = tempfile.mkdtemp()
+        backup_dir = tempfile.mkdtemp()
+        write_file(os.path.join(board, 'boot.py'), open(copy_script.BOOT, 'rb').read())
+        write_file(os.path.join(board, 'set_temp.txt'), b'61\n')
+        write_file(os.path.join(board, 'log.txt'), b't=1 set=61 why=boot\n')
+        copy_script.copy_to_board(backup_dir, board)
+        self.assertEqual(
+            open(os.path.join(board, 'log.txt'), 'rb').read(),
+            b't=1 set=61 why=boot\n',
+        )

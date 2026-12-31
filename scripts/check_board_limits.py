@@ -15,8 +15,9 @@ if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
 
 import run_bench_relay_test as bench
+from board_volume import board_volume
 
-BOARD = os.environ.get('PYBOARD_VOLUME', '/Volumes/PYBOARD')
+BOARD = board_volume()
 PORT = os.environ.get('PYBOARD_SERIAL', '/dev/cu.usbmodem5375395B57312')
 # Production limits for this controller.
 EXPECT_MIN = 40

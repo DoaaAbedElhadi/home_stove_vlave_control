@@ -22,3 +22,10 @@ class RELAY():
 		else:
 			print('{}: deactivate, set to 0'.format(self.ctr))
 			self.ctr.value(0)
+
+	def is_on(self):
+		# On means the relay is active. Active-low pins read 0 when on.
+		value = self.ctr.value()
+		if self.active_low:
+			return value == 0
+		return value == 1

@@ -123,6 +123,11 @@ class SetTempControl:
             handle.write('{}\n'.format(self.set_temp))
         finally:
             handle.close()
+        try:
+            import os
+            os.sync()
+        except (ImportError, AttributeError, OSError):
+            pass
         self._dirty = False
 
     def show_temp(self, force=False):

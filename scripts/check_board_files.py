@@ -10,12 +10,19 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.join(ROOT, 'scripts')
 CONTROLLER = os.path.join(ROOT, 'controller')
 BOOT = os.path.join(ROOT, 'boot.py')
-BOARD = os.environ.get('PYBOARD_VOLUME', '/Volumes/PYBOARD')
+if SCRIPTS not in sys.path:
+    sys.path.insert(0, SCRIPTS)
+
+from board_volume import board_volume
+
+BOARD = board_volume()
 FILES = [
     'config.py',
     'faucet.py',
+    'log.py',
     'main.py',
     'max6675.py',
     'mode_switch.py',

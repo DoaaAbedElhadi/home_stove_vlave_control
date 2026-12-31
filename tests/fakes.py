@@ -51,6 +51,9 @@ class FakeRelay:
         self.actions.append('off')
         self.active = False
 
+    def is_on(self):
+        return self.active
+
 
 class FakeSleep:
     def __init__(self):

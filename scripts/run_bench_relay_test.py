@@ -19,8 +19,9 @@ if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
 
 import copy_controller_to_pyboard as copy_script
+from board_volume import board_volume
 
-BOARD = os.environ.get('PYBOARD_VOLUME', '/Volumes/PYBOARD')
+BOARD = board_volume()
 PORT = os.environ.get('PYBOARD_SERIAL', '/dev/cu.usbmodem5375395B57312')
 # Bench limits for this test only. Production stays 40 and 99.
 BENCH_MIN = 10

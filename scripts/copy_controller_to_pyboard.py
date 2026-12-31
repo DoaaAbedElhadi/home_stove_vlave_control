@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # Fixed script: back up pyboard files, then copy controller code.
 # Copy only the working controller modules and the known good boot.py.
-# Keep set_temp.txt.
+# Keep set_temp.txt and log.txt.
 # Restore boot.py from the repo when it is missing, all 0xFF, or different.
 # Remove unused files so the small pyboard flash stays clean.
+# After a copy, eject or remount before trusting Mac file sizes.
+# Do not let main.py write log.txt while this USB drive is mounted.
 # Remove unused files before the copy, so the small flash has room.
 # After each write, remove macOS sidecar files. Those files are 4 KB each.
 # Does not format the board. Does not copy recovered-pyboard/.
@@ -14,13 +16,20 @@ import os
 import shutil
 import sys
 
-BOARD = os.environ.get('PYBOARD_VOLUME', '/Volumes/PYBOARD')
+SCRIPTS = os.path.dirname(os.path.abspath(__file__))
+if SCRIPTS not in sys.path:
+    sys.path.insert(0, SCRIPTS)
+
+from board_volume import board_volume
+
+BOARD = board_volume()
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTROLLER = os.path.join(ROOT, 'controller')
 BOOT = os.path.join(ROOT, 'boot.py')
 FILES = [
     'config.py',
     'faucet.py',
+    'log.py',
     'main.py',
     'max6675.py',
     'mode_switch.py',
@@ -31,9 +40,11 @@ FILES = [
     'valve_rule.py',
 ]
 # boot.py starts the board. set_temp.txt holds the saved set temperature.
+# log.txt is the small offline debug log. Keep it across copies.
 KEEP = FILES + [
     'boot.py',
     'set_temp.txt',
+    'log.txt',
 ]
 
 
@@ -72,7 +83,7 @@ def backup(backup_dir, board=None):
 
 
 def remove_unused(board=None):
-    # Keep only the controller modules, boot.py, and set_temp.txt.
+    # Keep only the controller modules, boot.py, set_temp.txt, and log.txt.
     if board is None:
         board = BOARD
     if not os.path.isdir(board):
@@ -177,6 +188,24 @@ def read_back(board=None):
     print('board kept only needed files')
 
 
+def keep_log_file(board=None):
+    # Keep an existing log.txt. Create an empty one if it is missing.
+    if board is None:
+        board = BOARD
+    path = os.path.join(board, 'log.txt')
+    if os.path.isfile(path):
+        print('kept log.txt')
+        return
+    handle = open(path, 'wb')
+    try:
+        handle.write(b'')
+        handle.flush()
+        os.fsync(handle.fileno())
+    finally:
+        handle.close()
+    print('created empty log.txt')
+
+
 def copy_to_board(backup_dir, board=None):
     if board is None:
         board = BOARD
@@ -188,6 +217,7 @@ def copy_to_board(backup_dir, board=None):
         print('boot.py needs restore')
     copy_boot(board)
     copy_controller(board)
+    keep_log_file(board)
     remove_unused(board)
     read_back(board)
     return 0

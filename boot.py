@@ -16,6 +16,29 @@
 
 import pyb
 
+# A cut main.py often ends on a flash block. The full file ends with this mark.
+# This check cannot stop a parse error, but it prints a clear line first.
+# A USB read error must not stop boot.py. main.py still needs to run.
+def main_py_complete():
+    try:
+        handle = open('main.py', 'r')
+    except OSError:
+        return None
+    try:
+        text = handle.read()
+    except OSError:
+        return None
+    finally:
+        try:
+            handle.close()
+        except OSError:
+            pass
+    return text.rstrip().endswith('# MAIN_FILE_END')
+
+complete = main_py_complete()
+if complete is False:
+    print('BOOT: main.py cut')
+
 # Default script after boot.py. If this is not called, main.py still runs.
 pyb.main('main.py')
 
