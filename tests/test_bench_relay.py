@@ -49,9 +49,12 @@ class BenchRelayTest(unittest.TestCase):
         )
         self.assertEqual(bench.CASES[0]['sim'], 8)
         self.assertEqual(bench.CASES[1]['sim'], 25)
-        self.assertEqual(bench.CASES[2]['sim'], 40)
-        for case in bench.CASES:
-            self.assertEqual(case['set'], 40)
+        self.assertEqual(bench.CASES[1]['set'], 40)
+        self.assertEqual(bench.CASES[2]['sim'], 25)
+        self.assertEqual(bench.CASES[2]['set'], 25)
+        self.assertEqual(bench.CASES[3]['set'], 40)
+        self.assertIn('25 25', bench.sequence_text())
+        self.assertIn('25 40', bench.sequence_text())
 
     def test_sim_reads_cover_relay_targets_with_limits_10_and_40(self):
         # Lower limit 10. Set temp 40. Travel 105.
@@ -61,7 +64,7 @@ class BenchRelayTest(unittest.TestCase):
             52.5,
         )
         self.assertEqual(
-            proportion_position(40, set_temp=40, low_temp=10, high_temp=40),
+            proportion_position(25, set_temp=25, low_temp=10, high_temp=40),
             config.fau.open_travel_time,
         )
 
@@ -78,7 +81,7 @@ class BenchRelayTest(unittest.TestCase):
         folder = tempfile.mkdtemp()
         path = os.path.join(folder, 'sim_temp.txt')
         handle = open(path, 'w')
-        handle.write('25\n')
+        handle.write('25 40\n8 40\n')
         handle.close()
         self.assertEqual(read_sim_temp(path), 25)
 
@@ -123,8 +126,9 @@ class BenchRelayTest(unittest.TestCase):
         source = open(path).read()
         self.assertIn('self.temp_sensor_1.get_temp()', source)
         self.assertIn('self.temp_sensor_2.get_temp()', source)
-        self.assertIn('read_sim_temp()', source)
-        self.assertIn('if sim_temp is not None:', source)
+        self.assertIn('read_bench_steps()', source)
+        self.assertIn('if bench is not None:', source)
+        self.assertIn('Do not rewrite the file while running.', source)
 
     def test_tmp_set_reloads_set_temp_only_in_sim_mode(self):
         path = os.path.join(CONTROLLER, 'tmp_set.py')
