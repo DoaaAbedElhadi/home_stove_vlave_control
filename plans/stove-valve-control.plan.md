@@ -1,6 +1,6 @@
 ---
 name: Stove valve control
-overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves for middle positions. Working code is in controller/. Target 0 keeps closing with no time limit. Target 100% keeps opening with no time limit. Those end drives stay on across loops so temperature reads can continue. Display and mode fix is on the board. main.py is running. Sensor 1 read 25. Sensor 2 read 24. Valve target 0. Doaa still needs to confirm displays stay steady, HI/LO order, and middle switch holds last mode. Latest sensor notes: other thermometers 21.6, 22.6, 23; sensor 1 shows 26; sensor 2 shows 25. Calibration still pending. Button swap and hold-to-repeat were written. The plan has no later button retest result. Board retest of buttons is still pending. New timed valve rule is in the code. Endless end drives are in working code and are not on the board yet. Live valve install test is still pending. Display colors: top green set temp, middle red sensor 1, bottom red sensor 2. Display pins stay Y1/Y2 and X9/X10. Sensor zero and calibration stay pending.
+overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves for middle positions. Working code is in controller/. Target 0 keeps closing with no time limit. Target 100% keeps opening with no time limit. Those end drives stay on across loops so temperature reads can continue. Display and mode fix is on the board. main.py is running. Sensor 1 read 25. Sensor 2 read 24. Valve target 0. Doaa still needs to confirm displays stay steady, HI/LO order, and middle switch holds last mode. Earlier sensor notes: other thermometers 21.6, 22.6, 23; sensor 1 shows 26; sensor 2 shows 25. Cold-water check: other thermometer 12; after a long time, sensor 1 showed 16 and sensor 2 showed 15. These are recorded readings, not a calibration. Calibration still pending. Button swap and hold-to-repeat were written. The plan has no later button retest result. Board retest of buttons is still pending. New timed valve rule is in the code. Endless end drives are in working code and are not on the board yet. Live valve install test is still pending. Display colors: top green set temp, middle red sensor 1, bottom red sensor 2. Display pins stay Y1/Y2 and X9/X10. Sensor zero and calibration stay pending.
 todos:
   - id: restore-boot
     content: boot.py is on the board. The reset already happened on 2026-12-30. New boot.py ran. main.py failed because tmp_set.py is missing. The valve did not start.
@@ -15,7 +15,7 @@ todos:
     content: Doaa identified the sensor boards as MAX6675K from her photo. Earlier photo labels that looked like MAX31865 were wrong or misread. Record MAX6675K.
     status: completed
   - id: check-sensor-cal
-    content: Check each sensor and its board on its own. Latest sensor notes: other thermometers 21.6, 22.6, 23. Sensor 1 shows 26. Sensor 2 shows 25. These are recorded readings, not a calibration. Calibration stays pending.
+    content: Check each sensor and its board on its own. Earlier sensor notes: other thermometers 21.6, 22.6, 23. Sensor 1 shows 26. Sensor 2 shows 25. Cold-water check: both sensors and another thermometer in cold water. Other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15. These are recorded readings, not a calibration. Do not invent an offset. Calibration stays pending.
     status: pending
   - id: test-valve-travel
     content: Doaa said 105 seconds was her real measurement. Config has open_travel_time and close_travel_time, both 105. A later live check can still update those two config values. Datasheet times and label times stay stated times.
@@ -39,7 +39,7 @@ todos:
 
 # Stove valve control
 
-Working code is in `controller/`. This step keeps the close or open drive on at 0% or 100% until the target changes. Display and mode fix is on the board. `main.py` is running. Do not write to the pyboard. Do not run the valve.
+Working code is in `controller/`. This step records Doaa's cold-water sensor check. Display and mode fix is on the board. `main.py` is running. Do not write to the pyboard. Do not run the valve.
 
 ## Plan rules
 
@@ -55,7 +55,7 @@ Working code is in `controller/`. This step keeps the close or open drive on at 
 - In two-sensor mode, the valve follows both sensors. There is a delta between them. The delta is not constant. Do not invent a delta number.
 - Doaa agreed to this two-sensor order. When the valve is open and water is moving, use sensor 1 as the main heat reading. When the valve is closed, if sensor 2 reaches the set temperature, open the valve. If sensor 1 jumps high while the valve is closed, do not treat that alone as proof the water is that hot.
 - X8 and Y8 are not used. Sensor reads use chip select, clock, and data in only.
-- Sensor zero and calibration stay pending. Those tests were not run.
+- Sensor zero stays pending. That test was not run. Calibration stays pending. Cold-water readings are recorded. They are not a calibration fix.
 - The button test is partly done. Doaa found issues. The swap and hold-to-repeat were written. The plan has no later button retest result. Board retest is still pending.
 - The timed valve rule is written in `controller/valve_rule.py`. Unit tests passed. After the latest board copy, `main.py` ran. Sensor 1 read 25. Sensor 2 read 24. Valve target 0. Live valve install test is still pending.
 - Display and mode fix is on the board. `main.py` is running. Doaa still needs to confirm displays stay steady, HI/LO order, and middle switch holds last mode.
@@ -257,7 +257,7 @@ Doaa's terminal notes: 1 = N, 2 = L1, 3 = switched control. The official LR230(-
 
 ## Sensor calibration
 
-Doaa thinks the sensors may need calibration. That is a thought to check. It is not a proven fault. The calibration test was not run. This stays pending.
+Doaa thinks the sensors may need calibration. That is a thought to check. It is not a proven fault. Recorded readings exist. A calibration fix was not added. This stays pending.
 
 - Sensor 1 is installed. It cannot be brought to the bench.
 - Sensor 2 can be tested offline.
@@ -265,9 +265,11 @@ Doaa thinks the sensors may need calibration. That is a thought to check. It is 
 - Calibrating sensor 2 or the spare probe does not prove the same calibration is valid for installed sensor 1.
 - Each sensor and its board should be checked on its own.
 - Do not invent a calibration method as fact.
+- Do not invent an offset from a recorded reading.
 - The MAX6675 sheet gives no user calibration method. The project check with another thermometer is in `docs/sensor-check.md`.
-- Latest sensor notes: other thermometers 21.6, 22.6, 23. Sensor 1 shows 26. Sensor 2 shows 25. This is a record only. No calibration fix was added. Calibration stays pending.
+- Earlier sensor notes: other thermometers 21.6, 22.6, 23. Sensor 1 shows 26. Sensor 2 shows 25. This is a record only. No calibration fix was added.
 - After the latest board copy, `main.py` ran. Sensor 1 read 25. Sensor 2 read 24. Valve target 0. Those later board readings are also a record only. They are not a calibration.
+- Cold-water check, 2026-12-31: Doaa put both sensors and another thermometer in cold water. The other thermometer showed 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15. This is a recorded reading, not a calibration fix. No offset was added. Calibration stays pending.
 
 ## Set temperature and limits
 
@@ -346,7 +348,7 @@ Do this before any new code can run:
 2. Partly done. `tmp_set.py` is written. Button swap and hold-to-repeat were written. First board test found plus and minus swapped, and hold did not repeat. The plan has no later button retest result. Board retest of buttons is still pending.
 3. Check the sensor 0 reading. After install, sensors read 0. After uninstall, they worked again. That is a risk to check. The cause is not known from the files. This test was not run.
 4. Done. Doaa identified the sensor boards as `MAX6675K` from her photo. Earlier photo labels that looked like `MAX31865` were wrong or misread. Record `MAX6675K`.
-5. Check each sensor and its board on its own. Sensor 2 and the spare K type 200 mm probe can be tested offline. Sensor 1 is installed and cannot be brought to the bench. A calibration of sensor 2 or the spare probe does not prove the same calibration for sensor 1. Do not invent a calibration method as fact. Latest sensor notes: other thermometers 21.6, 22.6, 23. Sensor 1 shows 26. Sensor 2 shows 25. Calibration stays pending.
+5. Check each sensor and its board on its own. Sensor 2 and the spare K type 200 mm probe can be tested offline. Sensor 1 is installed and cannot be brought to the bench. A calibration of sensor 2 or the spare probe does not prove the same calibration for sensor 1. Do not invent a calibration method as fact. Earlier sensor notes: other thermometers 21.6, 22.6, 23. Sensor 1 shows 26. Sensor 2 shows 25. Cold-water check: other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15. Record only. Do not invent an offset. Calibration stays pending.
 6. Done as Doaa's measurement. Doaa said 105 seconds was her real measurement. Config has `open_travel_time` and `close_travel_time`, both 105. A later live check can still update those two config values. Do not treat a datasheet time or a label time as Doaa's measurement.
 7. Done. MAX6675 decode module is written and connected in `controller/temp_sens.py`. Recovered `temp_sens.py` is unchanged.
 8. Done in `controller/`: the timed valve rule is written. Unit tests passed. After the latest board copy, `main.py` ran and valve target was 0. Live valve install test is still pending. Live log NEW around `-119` is clamped in the new rule.
@@ -388,7 +390,8 @@ Do not write a cause as fact until those checks are done.
 - Display flash: all 3 displays kept blinking for a very short time. Working code keeps them steady. Display and mode fix is on the board. Doaa still needs to confirm displays stay steady.
 - Green display mode: two set-temp digits, third digit off, rightmost digit 1 for one sensor and 2 for two sensors. Sensor displays still show temperatures.
 - Mode switch: 3-state, 1 / middle / 2. Middle kept switching. Working code keeps the latest stable mode. No latest mode yet: mode 1. Display and mode fix is on the board. Doaa still needs to confirm middle switch holds last mode.
-- Latest sensor notes: other thermometers 21.6, 22.6, 23. Sensor 1 shows 26. Sensor 2 shows 25. Record only. No calibration fix. Calibration stays pending.
+- Earlier sensor notes: other thermometers 21.6, 22.6, 23. Sensor 1 shows 26. Sensor 2 shows 25. Record only. No calibration fix. Calibration stays pending.
+- Cold-water check: both sensors and another thermometer in cold water. Other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15. Recorded reading, not a calibration fix. Do not invent an offset. Calibration stays pending.
 - After the latest board copy: `main.py` is running. Sensor 1 read 25. Sensor 2 read 24. Valve target 0.
 - User setpoint: the old user setpoint stays. The new rule does not use only the low and high settings.
 - Two-sensor mode: the valve follows both sensors. There is a delta between them. The delta is not constant. Do not invent a delta number.
@@ -406,7 +409,7 @@ Do not write a cause as fact until those checks are done.
 ### Still open
 
 - Why did sensors read 0 after install? That check was not run. Do not treat a cause as known.
-- Do the sensors need calibration? Doaa thinks they may. This stays an open check. Latest sensor notes: other thermometers 21.6, 22.6, 23; sensor 1 shows 26; sensor 2 shows 25. Do not invent a calibration method as fact. Calibration stays pending.
+- Do the sensors need calibration? Doaa thinks they may. This stays an open check. Earlier sensor notes: other thermometers 21.6, 22.6, 23; sensor 1 shows 26; sensor 2 shows 25. Cold-water check: other thermometer 12; after a long time, sensor 1 showed 16 and sensor 2 showed 15. Do not invent a calibration method or an offset as fact. Calibration stays pending.
 - Do plus increase, minus decrease, and hold-to-repeat work on the board? Button swap and hold-to-repeat were written. The plan has no later button retest result. Board retest of buttons is still pending.
 - Does the live valve install test keep the target between 0 and full travel? The new timed valve rule is in the code. After the latest board copy, valve target was 0. Live valve install test is still pending.
 - Do HI and LO blink 3 times with 0.5 seconds between blinks, and does LO show? Display and mode fix is on the board. Doaa still needs to confirm HI/LO order.

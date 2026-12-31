@@ -6,20 +6,11 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
-Doaa said: when closing to 0% or opening to 100%, there is no time limit or time step. The drive stays on until the temperature changes and the position needs to change, so the ends are sure.
+Doaa ran a cold-water check. Both sensors and another thermometer were in cold water. The other thermometer showed 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15.
 
-Working code in `controller/` was updated. The new files were not copied to the board.
+This step records those numbers. It does not add a calibration fix. It does not invent an offset. Nothing was written to the pyboard. The valve was not run. Working code in `controller/` was not changed.
 
-- Target 0: `controller/faucet.py` keeps closing with no time limit until a new target is needed. Both close relays stay on.
-- Target full travel, 100%: it keeps opening with no time limit until a new target is needed. Open relays stay on.
-- Those end drives do not sleep. The main loop can still read temperature. The close or open relays stay active across loops until the target changes.
-- Middle positions still use timed steps from `open_travel_time` and `close_travel_time`.
-- After an end drive, a middle target stops that drive, then uses a timed step from that end.
-- Start still closes for `close_travel_time`.
-- `recovered-pyboard/` was not changed.
-- Unit tests: `python3 scripts/run_unit_tests.py`. 97 tests, all passed. Map is in `regression/record.md`.
-
-Earlier board issues still stand. Those earlier fixes are also not on the board yet: plus and minus swap, hold-to-repeat, both sensor start values, the timed valve clamp, the green mode digit, steady displays, HI/LO order, and the 3-state mode hold.
+Earlier board issues still stand. Those earlier fixes are also not on the board yet: plus and minus swap, hold-to-repeat, both sensor start values, the timed valve clamp, the green mode digit, steady displays, HI/LO order, the 3-state mode hold, and endless close or open at 0% or 100%.
 
 ## Display colors and pins
 
@@ -79,15 +70,24 @@ Displays should stay steady. They should not flash on each refresh.
 - Mode 1 uses sensor 1
 - Mode 2 uses the agreed two-sensor order
 
-## Sensor readings from this test
+## Sensor readings
 
 These numbers are a record. They are not a calibration.
+
+Earlier board readings:
 
 - Other thermometers: 21.6, 22.6, 23
 - Sensor 1 display: 26
 - Sensor 2 display: 25
 
-Do not invent a calibration fix from these numbers. Calibration stays pending. See `docs/sensor-check.md`.
+Cold-water check, 2026-12-31:
+
+- Both sensors and another thermometer were in cold water
+- Other thermometer: 12
+- After a long time, sensor 1: 16
+- After a long time, sensor 2: 15
+
+This is a recorded reading, not a calibration fix. Do not invent an offset from these numbers. Calibration stays pending. See `docs/sensor-check.md`.
 
 ## Working code folder
 
@@ -197,5 +197,6 @@ When a later session is allowed to copy files to the board:
 15. A middle target should stop the end drive and use a timed step.
 16. Use room temperature, or cold or hot water that Doaa brings.
 17. Check the water temperature with another thermometer.
-18. This test recorded other thermometers 21.6, 22.6, 23. Sensor 1 showed 26. Sensor 2 showed 25. Do not treat that as a calibration.
-19. Do not treat this as a working release until Doaa checks the new board copy.
+18. Earlier readings: other thermometers 21.6, 22.6, 23. Sensor 1 showed 26. Sensor 2 showed 25. Do not treat that as a calibration.
+19. Cold-water check: other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15. Record only. Do not invent an offset.
+20. Do not treat this as a working release until Doaa checks the new board copy.

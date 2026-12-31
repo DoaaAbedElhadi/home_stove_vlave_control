@@ -173,11 +173,22 @@ Do not copy old `FACTOR_1` / `FIX_1` / `FACTOR_2` / `FIX_2` onto a new decode. T
 
 This step did not run a full calibration. Doaa later tested the board and recorded these readings. They are a record only. They are not a calibration, and they are not a calibration fix.
 
+Earlier board readings:
+
 - Other thermometers: 21.6, 22.6, 23
 - Sensor 1 shows 26
 - Sensor 2 shows 25
 
-Do not invent a calibration method or an offset from these numbers.
+Cold-water check, 2026-12-31:
+
+- Both sensors and another thermometer were in cold water.
+- The other thermometer showed 12.
+- After a long time, sensor 1 showed 16.
+- After a long time, sensor 2 showed 15.
+- This is a recorded reading. It is not a calibration fix.
+- No offset was added.
+
+Do not invent a calibration method or an offset from these numbers. Calibration stays pending.
 
 ## Pins, for a later test
 
