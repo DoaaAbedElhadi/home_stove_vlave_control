@@ -75,6 +75,75 @@ class TempSensDecodeTest(unittest.TestCase):
         self.assertEqual(sensor.get_temp(), 25)
         self.assertEqual(display.temps, [25])
 
+    def test_get_temp_reads_again_when_no_thread_is_running(self):
+        # With no sample thread, get_temp must not keep the last stored value.
+        sensor, display = make_sensor([0x03, 0x20, 0x00, 0x00])
+        sensor.read_once()
+        self.assertEqual(sensor.temp, 25)
+        reads_before = sensor.spi.reads
+        # 30.00 C: 120 counts, word 0x03C0.
+        sensor.spi.set_bytes([0x03, 0xC0, 0x00, 0x00])
+        shown = sensor.get_temp()
+        self.assertGreater(sensor.spi.reads, reads_before)
+        self.assertIn(30, sensor.temp_samples)
+        self.assertNotEqual(shown, 25)
+        self.assertEqual(display.temps[-1], shown)
+
+    def test_stopped_read_thread_does_not_freeze_last_temp(self):
+        sensor, display = make_sensor([0x03, 0x20, 0x00, 0x00])
+        sensor.read_once()
+        self.assertEqual(sensor.temp, 25)
+        # Pretend the board wanted a thread, and that thread already stopped.
+        sensor._want_thread = True
+        sensor._thread_running = False
+        started = []
+
+        def fake_start():
+            started.append(True)
+            return True
+
+        sensor.start_read_thread = fake_start
+        reads_before = sensor.spi.reads
+        sensor.spi.set_bytes([0x03, 0xC0, 0x00, 0x00])
+        shown = sensor.get_temp()
+        self.assertEqual(started, [True])
+        self.assertGreater(sensor.spi.reads, reads_before)
+        self.assertIn(30, sensor.temp_samples)
+        self.assertNotEqual(shown, 25)
+        self.assertEqual(display.temps[-1], shown)
+
+    def test_new_reads_replace_a_frozen_sample_window(self):
+        sensor, _display = make_sensor([0x03, 0x20, 0x00, 0x00])
+        count = 0
+        while count < config.temp_sens.len_array:
+            sensor.read_once()
+            count += 1
+        self.assertEqual(sensor.temp, 25)
+        sensor.spi.set_bytes([0x03, 0xC0, 0x00, 0x00])
+        count = 0
+        while count < config.temp_sens.len_array:
+            sensor.get_temp()
+            count += 1
+        self.assertEqual(sensor.temp, 30)
+        self.assertEqual(sensor.temp_samples, [30] * config.temp_sens.len_array)
+
+    def test_read_thread_marks_itself_stopped_when_it_exits(self):
+        sensor, _display = make_sensor([0x03, 0x20, 0x00, 0x00])
+        sensor._thread_running = True
+
+        def stop_sleep(_seconds):
+            raise KeyboardInterrupt()
+
+        original_sleep = __import__('temp_sens').sleep
+        try:
+            __import__('temp_sens').sleep = stop_sleep
+            with self.assertRaises(KeyboardInterrupt):
+                sensor._read()
+        finally:
+            __import__('temp_sens').sleep = original_sleep
+        self.assertFalse(sensor._thread_running)
+        self.assertEqual(sensor.temp, 25)
+
 
 class TempSensSourceTest(unittest.TestCase):
     def read_source(self):
@@ -108,6 +177,14 @@ class TempSensSourceTest(unittest.TestCase):
         self.assertEqual(DISPLAY.DIO_PIN[1], 'Y2')
         self.assertEqual(DISPLAY.CLK_PIN[2], 'X9')
         self.assertEqual(DISPLAY.DIO_PIN[2], 'X10')
+
+    def test_source_restarts_a_stopped_read_thread(self):
+        source = self.read_source()
+        self.assertIn('def start_read_thread', source)
+        self.assertIn('def ensure_reads', source)
+        self.assertIn('self.ensure_reads()', source)
+        self.assertIn('read thread stopped, restarting', source)
+        self.assertIn('self._thread_running = False', source)
 
 
 class TempSensDisplayStartTest(unittest.TestCase):

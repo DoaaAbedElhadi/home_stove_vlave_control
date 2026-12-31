@@ -17,6 +17,9 @@ todos:
   - id: check-sensor-cal
     content: Check each sensor and its board on its own. Doaa named the other thermometer c_sens. Earlier sensor notes: other thermometers 21.6, 22.6, 23. Sensor 1 shows 26. Sensor 2 shows 25. Cold-water check: other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15. Later recorded reading: c_sens 13.8, sensor 1 17, sensor 2 16. These are recorded readings, not a calibration. Do not invent an offset. Calibration stays pending.
     status: pending
+  - id: fix-sensor-freeze
+    content: Sensor 1 and sensor 2 could freeze at the last value. Cause in code: get_temp returned the last stored average, and only the _read thread updated samples. If that thread stopped, main.py kept the last temperature. Fix: restart a stopped read thread, and read in the main loop when reads are stale. Calibration stays pending.
+    status: in_progress
   - id: test-valve-travel
     content: Doaa said 105 seconds was her real measurement. Config has open_travel_time and close_travel_time, both 105. A later live check can still update those two config values. Datasheet times and label times stay stated times.
     status: completed
