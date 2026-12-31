@@ -4,9 +4,18 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
-Sensor 1 and sensor 2 could freeze at the last value while `c_sens` changed. After a restart they read again, then could freeze later.
+Sensor 1 and sensor 2 could stay at one value while `c_sens` changed. The sample arrays stayed 30 copies of that same value.
 
-Cause in the code: only the `_read` thread called `read_once`. `get_temp` printed the last stored average. If that thread stopped, `main.py` kept running and kept the last temperature and the last sample array.
+Cause: the sample thread read SPI every 1/30 s. MAX6675 starts a conversion when CS goes high and needs up to 220 ms. The next read came too soon, so SPI kept returning the same word. The threads were still running. The main-loop stale read was not called, because reads were not stale.
+
+Live proof on 2026-12-31: debug logs showed 3158 sensor 1 reads of word `0x3b0` and 3158 sensor 2 reads of word `0x380`. After the sensor 1 thread stopped, the next read was word `0x398`. At 03:33 IST, with `c_sens` 27.5, serial showed sensor 1 = 29 and sensor 2 = 28, and all 30 samples stayed the same for 30 s. Those may have been held values.
+
+Fix:
+
+- `controller/temp_sens.py` waits 250 ms after CS goes high before the next read.
+- `controller/config.py` sets `sample_interval` to 0.25 s.
+
+The earlier thread-restart fix stays. Pins stay the same.
 
 Live check on 2026-12-31: after Ctrl-C killed a `_read` thread, `main.py` kept printing sensor 1 = 25 and sensor 2 = 24 with the same 30 sample values. An earlier freeze at 17 and 16 had the same frozen sample arrays. On that freeze, the first Ctrl-C hit `main.py` and did not show a `_read` traceback.
 
@@ -25,9 +34,7 @@ Pins stay the same:
 - Display 1: CLK `Y1`, DIO `Y2`
 - Display 2: CLK `X9`, DIO `X10`
 
-How to test: `python3 scripts/run_unit_tests.py`. After the board copy, reset, wait for the start close, then watch serial. Sensor values should be able to change. This is not a calibration.
-
-Board copy after merge `6192389`: `controller/temp_sens.py` is on the pyboard. Backup is in `recovered-pyboard/before-sensor-freeze-copy/` on the iMac. After reset, start printed sensor 1 = 20 and sensor 2 = 18. A 30 s watch stayed at 20 and 18. `main.py` was left running.
+How to test: `python3 scripts/run_unit_tests.py`. After the board copy, reset, wait for the start close, then watch serial. Sample arrays should be able to change. This is not a calibration.
 
 Earlier readings stay as earlier records. `c_sens` 13.8, sensor 1 17, sensor 2 16. Cold-water check: other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15.
 
@@ -194,7 +201,7 @@ Still in `recovered-pyboard/`:
 
 ## How to test
 
-The freeze fix is on the board. Do not run the valve for this check.
+The conversion-wait fix is ready for the board copy. Do not run the valve for this check.
 
 Computer tests, no pyboard:
 
@@ -202,7 +209,7 @@ Computer tests, no pyboard:
 python3 scripts/run_unit_tests.py
 ```
 
-That checks endless close at target 0, endless open at target 100%, relays staying on across calls, middle timed steps, steady display writes, HI and LO order, the 3-state mode hold, HI and LO blink 3 times with 0.5 seconds between blinks, return to 99 or 55, the green display layout, the button swap, hold-to-repeat, both sensor display start values, the valve proportion, the clamp, and that a stopped sensor read thread cannot freeze the last temperature. It does not use the pyboard.
+That checks endless close at target 0, endless open at target 100%, relays staying on across calls, middle timed steps, steady display writes, HI and LO order, the 3-state mode hold, HI and LO blink 3 times with 0.5 seconds between blinks, return to 99 or 55, the green display layout, the button swap, hold-to-repeat, both sensor display start values, the valve proportion, the clamp, that a stopped sensor read thread cannot freeze the last temperature, and that a sensor read waits for the MAX6675 conversion. It does not use the pyboard.
 
 The regression map is in `regression/record.md`.
 

@@ -10,7 +10,7 @@ This folder is the working code for the stove valve controller.
 - `mode_switch.py`: 3-state mode hold. Middle keeps the latest stable mode. No latest mode yet: mode 1.
 - `valve_rule.py`: timed valve rule. At or below 55 closed. At or above 99 open. Between those, open in proportion. Clamp 0 to full travel.
 - `max6675.py`: MAX6675 datasheet decode. Temperature bits, times 0.25. Open thermocouple (bit D2) is a fault. No old FACTOR/FIX correction.
-- `temp_sens.py`: live sensor reads use `max6675.py`. Display pins stay the same. No old FACTOR/FIX correction. If the sample thread stops, `get_temp` restarts it and reads in the main loop.
+- `temp_sens.py`: live sensor reads use `max6675.py`. Display pins stay the same. No old FACTOR/FIX correction. If the sample thread stops, `get_temp` restarts it and reads in the main loop. Each read waits 250 ms after CS goes high, so the MAX6675 can finish a new conversion.
 - `config.py`: recovered values, plus `open_travel_time` and `close_travel_time`.
 - `main.py`: shows both sensor displays on start. Uses `valve_rule.py`.
 - `faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`. Target stays between 0 and full travel. Target 0 keeps closing with no time limit. Target full travel keeps opening with no time limit. Those end drives do not block the main loop. Middle positions still use timed steps.
