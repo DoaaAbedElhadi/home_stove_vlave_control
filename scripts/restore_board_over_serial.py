@@ -3,7 +3,8 @@
 # Use this when the PYBOARD USB drive is hung or a board file cannot be read.
 # Turns USB drive mode off, writes the known files, then turns the drive back on.
 # Keeps set_temp.txt and log.txt when those files can still be read.
-# Formats the flash only when a needed file cannot be read.
+# Formats the flash only when a needed file cannot be read,
+# or when flash has no space to write a needed file.
 # Does not copy recovered-pyboard/.
 
 import os
@@ -96,6 +97,13 @@ def write_file_raw(fd, dest_name, src_path, log):
         raw_exec(fd, 'f.write(%r)' % chunk, log)
         offset += CHUNK
     raw_exec(fd, 'f.close()', log)
+    raw_exec(fd, 'import os', log)
+    raw_exec(fd, 'os.sync()', log)
+    # Use the directory size. Reading a large file can run out of RAM.
+    text = raw_exec(fd, 'print(os.stat(%r)[6])' % dest_name, log)
+    compact = text.replace('\r', '').replace('\n', '')
+    if ('OK' + str(len(data))) not in compact and str(len(data)) not in compact:
+        raise SystemExit('serial write size mismatch: ' + dest_name)
     print('wrote {} {}'.format(dest_name, file_sha256(src_path)))
 
 
@@ -173,6 +181,46 @@ def format_flash(fd, log):
     raw_exec(fd, 'print(os.listdir())', log)
 
 
+def no_space_error(err):
+    text = str(err)
+    return 'OSError: 28' in text or 'Errno 28' in text
+
+
+def write_needed_files(fd, log):
+    write_file_raw(fd, 'boot.py', BOOT, log)
+    for name in copy_script.FILES:
+        write_file_raw(fd, name, os.path.join(CONTROLLER, name), log)
+    write_file_raw(fd, 'main.ok', os.path.join(CONTROLLER, 'main.py'), log)
+    raw_exec(
+        fd,
+        "keep=%r\n"
+        "for name in os.listdir():\n"
+        "    if name not in keep:\n"
+        "        try:\n"
+        "            os.remove(name)\n"
+        "        except OSError:\n"
+        "            pass\n"
+        "print(os.listdir())" % (copy_script.KEEP,),
+        log,
+        timeout_s=12,
+    )
+
+
+def restore_saved_text(fd, log, saved_set, saved_log):
+    if saved_set:
+        raw_exec(fd, "f=open('set_temp.txt','w')", log)
+        raw_exec(fd, 'f.write(%r)' % saved_set, log)
+        raw_exec(fd, 'f.close()', log)
+    else:
+        raw_exec(fd, "f=open('set_temp.txt','w')", log)
+        raw_exec(fd, "f.write('61\\n')", log)
+        raw_exec(fd, 'f.close()', log)
+    if saved_log:
+        raw_exec(fd, "f=open('log.txt','w')", log)
+        raw_exec(fd, 'f.write(%r)' % saved_log, log)
+        raw_exec(fd, 'f.close()', log)
+
+
 def restore_over_serial(log_path=None):
     log = []
     saved_set = None
@@ -188,34 +236,15 @@ def restore_over_serial(log_path=None):
         if filesystem_needs_format(fd, log):
             format_flash(fd, log)
         raw_exec(fd, 'print(os.listdir())', log)
-        write_file_raw(fd, 'boot.py', BOOT, log)
-        for name in copy_script.FILES:
-            write_file_raw(fd, name, os.path.join(CONTROLLER, name), log)
-        raw_exec(
-            fd,
-            "keep=%r\n"
-            "for name in os.listdir():\n"
-            "    if name not in keep:\n"
-            "        try:\n"
-            "            os.remove(name)\n"
-            "        except OSError:\n"
-            "            pass\n"
-            "print(os.listdir())" % (copy_script.KEEP,),
-            log,
-            timeout_s=12,
-        )
-        if saved_set:
-            raw_exec(fd, "f=open('set_temp.txt','w')", log)
-            raw_exec(fd, 'f.write(%r)' % saved_set, log)
-            raw_exec(fd, 'f.close()', log)
-        else:
-            raw_exec(fd, "f=open('set_temp.txt','w')", log)
-            raw_exec(fd, "f.write('61\\n')", log)
-            raw_exec(fd, 'f.close()', log)
-        if saved_log:
-            raw_exec(fd, "f=open('log.txt','w')", log)
-            raw_exec(fd, 'f.write(%r)' % saved_log, log)
-            raw_exec(fd, 'f.close()', log)
+        try:
+            write_needed_files(fd, log)
+        except SystemExit as err:
+            if not no_space_error(err):
+                raise
+            print('flash has no space, formatting')
+            format_flash(fd, log)
+            write_needed_files(fd, log)
+        restore_saved_text(fd, log, saved_set, saved_log)
         raw_exec(fd, 'os.sync()', log)
         raw_exec(fd, "print('boot', len(open('boot.py','rb').read()))", log)
         raw_exec(fd, "print('main', len(open('main.py','rb').read()))", log)

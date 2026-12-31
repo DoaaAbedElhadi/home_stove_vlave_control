@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # Fixed script: back up pyboard files, then copy controller code.
 # Copy only the working controller modules and the known good boot.py.
-# Keep set_temp.txt and log.txt.
+# Keep set_temp.txt, log.txt, and main.ok.
+# After a good copy, write main.ok as the known good main.py.
 # Restore boot.py from the repo when it is missing, all 0xFF, or different.
 # Remove unused files so the small pyboard flash stays clean.
 # After a copy, eject or remount before trusting Mac file sizes.
@@ -9,6 +10,8 @@
 # USB used only as a power supply still writes log.txt.
 # Remove unused files before the copy, so the small flash has room.
 # After each write, remove macOS sidecar files. Those files are 4 KB each.
+# Check free space before a write. Do not remove the old file first.
+# If main.py is short after a failed copy, restore it from main.ok.
 # Does not format the board. Does not copy recovered-pyboard/.
 # Does not copy README.md or __pycache__.
 
@@ -42,10 +45,12 @@ FILES = [
 ]
 # boot.py starts the board. set_temp.txt holds the saved set temperature.
 # log.txt is the small offline debug log. Keep it across copies.
+# main.ok is the known good main.py. boot.py can restore from it.
 KEEP = FILES + [
     'boot.py',
     'set_temp.txt',
     'log.txt',
+    'main.ok',
 ]
 
 
@@ -107,10 +112,33 @@ def remove_unused(board=None):
     return removed
 
 
+def file_clusters(size, block=512):
+    if size <= 0:
+        return 0
+    return (size + block - 1) // block
+
+
+def free_bytes(board):
+    info = os.statvfs(board)
+    return info.f_bfree * info.f_frsize
+
+
+def can_replace(board, dst, new_size, block=512):
+    # True when free space plus the current file can hold the new bytes.
+    have = free_bytes(board)
+    if os.path.isfile(dst):
+        have += file_clusters(os.path.getsize(dst), block) * block
+    need = file_clusters(new_size, block) * block
+    return have >= need
+
+
 def write_file(src, dst):
+    # Write in place. Do not remove the old file first.
+    # A failed write can still leave a short file, so check space first.
     data = open(src, 'rb').read()
-    if os.path.exists(dst):
-        os.remove(dst)
+    board = os.path.dirname(dst) or '.'
+    if not can_replace(board, dst, len(data)):
+        raise OSError(28, 'No space left on device')
     handle = open(dst, 'wb')
     try:
         handle.write(data)
@@ -118,6 +146,8 @@ def write_file(src, dst):
         os.fsync(handle.fileno())
     finally:
         handle.close()
+    if os.path.getsize(dst) != len(data):
+        raise OSError(5, 'short write: ' + dst)
 
 
 def copy_controller(board=None):
@@ -134,11 +164,53 @@ def copy_controller(board=None):
         except OSError:
             # Free sidecar space, then try this file again.
             remove_unused(board)
-            write_file(src, dst)
+            try:
+                write_file(src, dst)
+            except OSError:
+                restore_main_from_ok(board)
+                raise
         remove_unused(board)
         if sha256(src) != sha256(dst):
+            restore_main_from_ok(board)
             raise SystemExit('copy hash mismatch: ' + name)
         print('copied {} {}'.format(name, sha256(src)))
+
+
+def restore_main_from_ok(board=None):
+    # Put the known good main.py back if a copy left it short.
+    if board is None:
+        board = BOARD
+    src = os.path.join(board, 'main.ok')
+    dst = os.path.join(board, 'main.py')
+    if not os.path.isfile(src):
+        return False
+    good = open(src, 'rb').read()
+    if not good.rstrip().endswith(b'# MAIN_FILE_END'):
+        return False
+    if os.path.isfile(dst) and open(dst, 'rb').read() == good:
+        return True
+    try:
+        write_file(src, dst)
+    except OSError:
+        return False
+    return os.path.isfile(dst) and open(dst, 'rb').read() == good
+
+
+def copy_main_ok(board=None):
+    # Write the known good main.py copy used by boot.py restore.
+    if board is None:
+        board = BOARD
+    src = os.path.join(CONTROLLER, 'main.py')
+    dst = os.path.join(board, 'main.ok')
+    try:
+        write_file(src, dst)
+    except OSError:
+        remove_unused(board)
+        write_file(src, dst)
+    remove_unused(board)
+    if sha256(src) != sha256(dst):
+        raise SystemExit('copy hash mismatch: main.ok')
+    print('copied main.ok {}'.format(sha256(src)))
 
 
 def boot_needs_restore(board=None):
@@ -182,6 +254,9 @@ def read_back(board=None):
         dst = os.path.join(board, name)
         if sha256(src) != sha256(dst):
             raise SystemExit('read-back mismatch: ' + name)
+    main_ok = os.path.join(board, 'main.ok')
+    if sha256(os.path.join(CONTROLLER, 'main.py')) != sha256(main_ok):
+        raise SystemExit('read-back mismatch: main.ok')
     leftover = [name for name in os.listdir(board) if name not in KEEP]
     if leftover:
         raise SystemExit('unused files remain: ' + ', '.join(sorted(leftover)))
@@ -218,6 +293,7 @@ def copy_to_board(backup_dir, board=None):
         print('boot.py needs restore')
     copy_boot(board)
     copy_controller(board)
+    copy_main_ok(board)
     keep_log_file(board)
     remove_unused(board)
     read_back(board)

@@ -19,6 +19,7 @@ class RestoreSerialTest(unittest.TestCase):
         self.assertIn('log.py', copy_script.FILES)
         self.assertIn('log.txt', copy_script.KEEP)
         self.assertIn('set_temp.txt', copy_script.KEEP)
+        self.assertIn('main.ok', copy_script.KEEP)
 
     def test_serial_restore_source_turns_usb_drive_off_then_on(self):
         path = os.path.join(SCRIPTS, 'restore_board_over_serial.py')
@@ -27,6 +28,9 @@ class RestoreSerialTest(unittest.TestCase):
         self.assertIn("reset_with_mode('VCP+MSC'", text)
         self.assertIn('pyb.hard_reset()', text)
         self.assertIn('Formats the flash only when a needed file cannot be read', text)
+        self.assertIn('flash has no space, formatting', text)
+        self.assertIn('OSError: 28', text)
+        self.assertIn('serial write size mismatch', text)
         self.assertIn('os.VfsFat.mkfs', text)
         self.assertGreaterEqual(restore.CHUNK, 64)
 

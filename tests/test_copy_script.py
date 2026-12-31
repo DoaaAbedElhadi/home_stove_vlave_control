@@ -46,6 +46,7 @@ class CopyScriptTest(unittest.TestCase):
         self.assertIn('boot.py', copy_script.KEEP)
         self.assertIn('set_temp.txt', copy_script.KEEP)
         self.assertIn('log.txt', copy_script.KEEP)
+        self.assertIn('main.ok', copy_script.KEEP)
         self.assertNotIn('last_tmp.txt', copy_script.KEEP)
 
     def test_boot_needs_restore_for_missing_ff_and_wrong_bytes(self):
@@ -82,6 +83,10 @@ class CopyScriptTest(unittest.TestCase):
         )
         self.assertEqual(open(os.path.join(board, 'set_temp.txt'), 'rb').read(), b'60\n')
         self.assertTrue(os.path.exists(os.path.join(board, 'log.txt')))
+        self.assertEqual(
+            open(os.path.join(board, 'main.ok'), 'rb').read(),
+            open(os.path.join(CONTROLLER, 'main.py'), 'rb').read(),
+        )
         self.assertFalse(os.path.exists(os.path.join(board, 'last_tmp.txt')))
         self.assertFalse(os.path.exists(os.path.join(board, 'old_extra.py')))
         self.assertFalse(os.path.exists(os.path.join(board, '._faucet.py')))
@@ -102,6 +107,26 @@ class CopyScriptTest(unittest.TestCase):
         self.assertIn('Remove unused files', text)
         self.assertIn('Remove unused files before the copy', text)
         self.assertIn('Does not copy README.md or __pycache__.', text)
+        self.assertIn('Check free space before a write', text)
+        self.assertIn('Do not remove the old file first', text)
+        self.assertIn('restore it from main.ok', text)
+
+    def test_copy_restores_main_from_main_ok(self):
+        board = tempfile.mkdtemp()
+        good = open(os.path.join(CONTROLLER, 'main.py'), 'rb').read()
+        write_file(os.path.join(board, 'main.ok'), good)
+        write_file(os.path.join(board, 'main.py'), good[:5120])
+        self.assertTrue(copy_script.restore_main_from_ok(board))
+        self.assertEqual(open(os.path.join(board, 'main.py'), 'rb').read(), good)
+
+    def test_can_replace_counts_the_current_file(self):
+        board = tempfile.mkdtemp()
+        path = os.path.join(board, 'main.py')
+        write_file(path, b'x' * 100)
+        self.assertTrue(copy_script.can_replace(board, path, 100))
+        self.assertEqual(copy_script.file_clusters(0), 0)
+        self.assertEqual(copy_script.file_clusters(5120), 10)
+        self.assertEqual(copy_script.file_clusters(9423), 19)
 
     def test_copy_keeps_an_existing_log(self):
         board = tempfile.mkdtemp()

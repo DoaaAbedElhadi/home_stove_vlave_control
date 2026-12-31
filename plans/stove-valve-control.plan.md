@@ -48,14 +48,15 @@ todos:
 
 # Stove valve control
 
-Working code is in `controller/`. After the lamp power-cycle test, `boot.py` was still good. `main.py` was truncated to 5120 bytes. It was restored. The controller now writes a small `log.txt` for offline debug.
+Working code is in `controller/`. After the lamp power-cycle test, `boot.py` was still good. `main.py` was truncated to 5120 bytes. The exact cause of that cut is still not proven. On boot, a short `main.py` is now restored from `main.ok` or refused. The controller still writes a small `log.txt` for offline debug.
 
 Current status:
 
 - Doaa confirmed production USB is only a power supply, together with the 220V supply. The log is written in that case.
 - USB power alone is not treated as a USB host. A computer using USB serial still skips log writes.
-- After the LED lamp test with USB disconnected, `boot.py` was 977 bytes and matched the repo. It was not `0xFF`.
-- `main.py` was truncated to 5120 bytes. The exact cause of that cut was not proven. It was restored.
+- After the LED lamp test with USB disconnected, `boot.py` was good. `main.py` was truncated to 5120 bytes. That size is 10 flash blocks. The short file was a prefix of the full file. The exact event is still not proven.
+- A later copy with no free space left `main.py` at 0 bytes. Copy now checks free space before a write. It does not remove the old file first.
+- On boot, `boot.py` restores a short `main.py` from `main.ok` when a computer is not using USB serial. USB power alone still allows that restore. If a computer is using USB serial, it refuses to run the short file.
 - The board writes `/flash/log.txt` on pyboard flash. The live log is not stored on the iMac. The file is capped at 4096 bytes. It saves only new lines and errors, drops old lines, and compresses only when that saves space. This board firmware cannot compress. It logs set temperature, both sensors, target, and relay states when a value changes, or every 60 s.
 - On start, the log also writes `boot.py` and `main.py` sizes. A file check matters then.
 - Measure free space with `python3 scripts/check_board_space.py LOG_PATH`.

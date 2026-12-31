@@ -27,6 +27,10 @@ def fill_good_board(board):
         src = os.path.join(CONTROLLER, name)
         write_file(os.path.join(board, name), open(src, 'rb').read())
     write_file(os.path.join(board, 'set_temp.txt'), b'61\n')
+    write_file(
+        os.path.join(board, 'main.ok'),
+        open(os.path.join(CONTROLLER, 'main.py'), 'rb').read(),
+    )
 
 
 class CheckBoardFilesTest(unittest.TestCase):

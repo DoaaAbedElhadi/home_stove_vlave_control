@@ -107,6 +107,13 @@ def inspect_board(board=None):
                 name,
             )
         )
+    results.append(
+        inspect_file(
+            os.path.join(board, 'main.ok'),
+            os.path.join(CONTROLLER, 'main.py'),
+            'main.ok',
+        )
+    )
     return results
 
 
