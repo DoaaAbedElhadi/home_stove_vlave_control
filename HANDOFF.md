@@ -29,6 +29,8 @@ Pins stay the same:
 
 How to test: `python3 scripts/run_unit_tests.py`. After the board copy, run `python3 scripts/check_board_limits.py LOG_PATH`. The board config should show lower limit 40 and high limit 99. `main.py` should be running. The green display should show the saved set temperature. Try minus until 40. One more minus should blink LO and return to 40. Water at or below 40 should keep the valve closed. Water between 40 and the set temperature should open the valve in part. This is not a calibration. Doaa still needs to run the board with the system.
 
+Board copy on 2026-12-31 after commit `b5dd3fb427b04b28a7c16cd9e77a1afb296a1f4b`. Backup: `/Users/tahamassalha/stove_valve/recovered-pyboard/before-lower-limit-40/`. Copy used `python3 scripts/copy_controller_to_pyboard.py`. Read-back hashes matched. The board kept only the controller modules, `boot.py`, and `set_temp.txt`. Board `config.py` shows lower limit 40 and high limit 99. Saved `set_temp.txt` is 60. Soft reboot ran the new `main.py`. Start close used both relays on, then both relays off. After start close, sensor 1 was 28, sensor 2 was 32, serial `SET: 61`, `NEW=>0`, and both close relays stayed on. That matches target 0 below the lower limit 40. `main.py` was left running. Check script: `python3 scripts/check_board_limits.py`. Unit tests: 142 passed. This serial watch saw pin lines only. It did not watch relay clicks or valve motion. The valve was not connected to mains by this step. No temperature offset. The live serial set value 61 and the saved file 60 did not match. Doaa should look at the green display.
+
 Earlier formula-note notes stay below.
 
 Doaa asked to save the valve step time formula in the docs, so it is easy to refer to later.
