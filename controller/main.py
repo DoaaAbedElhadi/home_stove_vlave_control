@@ -11,6 +11,8 @@
 # Mode 1 still shows sensor 2. Leaving mode 2 does not leave ----.
 # Green set-temp display: two digits, third digit off, mode on the right.
 # Mode switch is 3-state: 1, middle, 2. Middle keeps the latest stable mode.
+# Normal path: real sensors. If sim_temp.txt is on the board, the valve
+# uses that fake temperature so a bench test can drive the relays.
 
 from time import sleep
 from temp_sens import SENSOR
@@ -21,6 +23,29 @@ from machine import Pin
 from faucet import FAU
 from valve_rule import target_position
 from mode_switch import ModeSwitch
+
+# Bench test only. Missing file means use the real sensors.
+SIM_TEMP_FILE = 'sim_temp.txt'
+
+
+def read_sim_temp(path=None):
+    # Return a fake temperature, or None to keep the real sensors.
+    if path is None:
+        path = SIM_TEMP_FILE
+    try:
+        handle = open(path, 'r')
+    except OSError:
+        return None
+    try:
+        text = handle.read().strip()
+    finally:
+        handle.close()
+    if text == '':
+        return None
+    try:
+        return int(text)
+    except ValueError:
+        return None
 
 
 class Main():
@@ -75,6 +100,12 @@ class Main():
             # Always show sensor 2, so both sensor displays keep a start or current value.
             current_tmp_2 = self.temp_sensor_2.get_temp()
             print('MAIN: SENSE 2: {}'.format(current_tmp_2))
+            # Real sensors stay the normal path. A bench test can force a fake read.
+            sim_temp = read_sim_temp()
+            if sim_temp is not None:
+                current_tmp_1 = sim_temp
+                current_tmp_2 = sim_temp
+                print('SIM: {}'.format(sim_temp))
             if mode:
                 self.sens2_initialized = True
             elif self.sens2_initialized:
@@ -83,6 +114,7 @@ class Main():
             print('')
 
             usr_tmp = self.tmp_set.get_temp()
+            print('SET: {}'.format(usr_tmp))
             new_position = self.calc(
                 usr_tmp,
                 current_tmp_1,

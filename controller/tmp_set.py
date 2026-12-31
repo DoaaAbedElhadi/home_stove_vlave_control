@@ -192,6 +192,22 @@ class SetTempControl:
         self.set_temp = value
         self.show_temp()
 
+    def reload_from_file(self):
+        # Bench test only. Read a saved set point with no HI/LO blink.
+        text = self.read_saved_text().strip()
+        if text == '':
+            return self.set_temp
+        try:
+            value = int(text)
+        except ValueError:
+            return self.set_temp
+        if value < self.min_temp or value > self.max_temp:
+            return self.set_temp
+        if value != self.set_temp:
+            self.set_temp = value
+            self.show_temp()
+        return self.set_temp
+
     def change(self, delta, blink_limit=True, save=True):
         new_temp = self.set_temp + delta
         if new_temp > self.max_temp:
@@ -350,7 +366,19 @@ class TMPSET:
             self.poll()
             self.sleep_fn(config.tmp_set.sample_interval)
 
+    def _sim_mode(self):
+        # Bench test writes sim_temp.txt. Missing file keeps the normal path.
+        try:
+            handle = open('sim_temp.txt', 'r')
+        except OSError:
+            return False
+        handle.close()
+        return True
+
     def get_temp(self):
         # main.py calls this each loop. Poll here too, in case the thread is off.
         self.poll()
+        # During a bench test, pick up a new set point from set_temp.txt.
+        if self._sim_mode():
+            self.control.reload_from_file()
         return self.control.set_temp
