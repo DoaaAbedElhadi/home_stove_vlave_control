@@ -37,7 +37,7 @@ What changed:
 - Copy keeps `main.ok`, `log.txt`, `set_temp.txt`, and `boot.py`.
 - Cause check: `python3 scripts/check_main_cut_cause.py LOG_PATH`.
 - Board restore test: `python3 scripts/test_main_restore_on_board.py BACKUP_DIR LOG_PATH`.
-- Unit tests: 187 passed.
+- Unit tests: 187 passed on commit `3c927a1761189748688c3d1c5d379b10d580882d`.
 - After restore, board files matched the repo. `main.py` is 9423 bytes. `boot.py` is 3929 bytes. `main.ok` is 9423 bytes.
 - Controller ran. SET 61. Sensors about 25 and 23. Target 0. Both relays on.
 - Sensor 2 printed 0 once on the first sample after reboot, then 22 and 23. Record only.
