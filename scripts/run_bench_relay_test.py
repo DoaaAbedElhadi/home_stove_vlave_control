@@ -131,19 +131,26 @@ def serial_read(fd, wait_s):
 
 
 def soft_reboot(fd, log=None):
-    # Running main.py often needs Ctrl-C, then Ctrl-D.
-    serial_read(fd, 0.4)
-    serial_write(fd, b'\x03')
-    time.sleep(0.3)
-    serial_write(fd, b'\x03')
-    time.sleep(0.3)
-    serial_write(fd, b'\x03')
-    time.sleep(0.4)
-    serial_write(fd, b'\x04')
-    time.sleep(1.0)
-    # Drop old loop lines. Wait until the new boot starts.
+    # Running main.py often needs several Ctrl-C presses to reach the REPL.
     if log is None:
         log = []
+    serial_read(fd, 0.4)
+    reached_repl = False
+    tries = 0
+    while tries < 12 and not reached_repl:
+        serial_write(fd, b'\x03')
+        time.sleep(0.35)
+        chunk = serial_read(fd, 0.4)
+        if chunk:
+            log.append(chunk)
+            sys.stdout.write(chunk)
+            sys.stdout.flush()
+        if '>>>' in chunk:
+            reached_repl = True
+        tries += 1
+    if not reached_repl:
+        raise SystemExit('could not reach the pyboard REPL')
+    serial_write(fd, b'\x04')
     wait_for(fd, log, 15, lambda t: 'soft reboot' in t or 'Init display' in t)
 
 
@@ -272,6 +279,8 @@ def main():
 
     fd = open_serial()
     log = []
+    results = []
+    error = None
     try:
         soft_reboot(fd, log)
         # Start close uses close_travel_time 105 s. Then the loop prints SIM:.
@@ -279,6 +288,8 @@ def main():
         if not started:
             raise SystemExit('start close did not finish')
         results = run_cases(fd, log)
+    except SystemExit as err:
+        error = err
     finally:
         os.close(fd)
         write_text(log_path, ''.join(log))
@@ -293,6 +304,8 @@ def main():
     finally:
         os.close(fd)
 
+    if error is not None:
+        raise error
     failed = [item['name'] for item in results if not item['ok']]
     if failed:
         raise SystemExit('bench relay test failed: ' + ', '.join(failed))
