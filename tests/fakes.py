@@ -88,6 +88,9 @@ class FakeSpi:
         self.data = list(data)
         self.reads = 0
 
+    def set_bytes(self, data):
+        self.data = list(data)
+
     def readinto(self, buf):
         for i, value in enumerate(self.data):
             buf[i] = value

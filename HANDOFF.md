@@ -1,16 +1,33 @@
 # Handoff
 
-Nothing was written to the pyboard in this step. The valve was not run.
-
 The controller is treated as standalone for now. It does not need the iMac. iPad control was not added.
 
 ## What changed in this step
 
-Doaa named the other thermometer `c_sens`. Close relays stayed on. Recorded reading: `c_sens` 13.8, sensor 1 17, sensor 2 16.
+Sensor 1 and sensor 2 could freeze at the last value while `c_sens` changed. After a restart they read again, then could freeze later.
 
-This step records those facts. It does not add a calibration fix. It does not invent an offset. Nothing was written to the pyboard. The valve was not run. Working code in `controller/` was not changed.
+Cause in the code: only the `_read` thread called `read_once`. `get_temp` printed the last stored average. If that thread stopped, `main.py` kept running and kept the last temperature and the last sample array.
 
-Earlier readings stay as earlier records. Cold-water check: other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15. Earlier board copy: sensor 1 read 25, sensor 2 read 24, valve target 0.
+Live check on 2026-12-31: after Ctrl-C killed a `_read` thread, `main.py` kept printing sensor 1 = 25 and sensor 2 = 24 with the same 30 sample values. An earlier freeze at 17 and 16 had the same frozen sample arrays. On that freeze, the first Ctrl-C hit `main.py` and did not show a `_read` traceback.
+
+The log does not show why the threads first stopped during the 17/16 freeze. One shown way a thread can stop: `KeyboardInterrupt` is not caught by `except Exception`, so the thread dies and `main.py` continues.
+
+Fix in `controller/temp_sens.py`:
+
+- If the read thread stops, `get_temp` restarts it.
+- If reads are stale, or no thread is running, `get_temp` also reads SPI in the main loop.
+- A stopped thread can no longer leave the last temperature forever.
+
+Pins stay the same:
+
+- Sensor 1: chip select `X5`, SPI(1)
+- Sensor 2: chip select `Y5`, SPI(2)
+- Display 1: CLK `Y1`, DIO `Y2`
+- Display 2: CLK `X9`, DIO `X10`
+
+How to test: `python3 scripts/run_unit_tests.py`. After the board copy, reset, wait for the start close, then watch serial. Sensor values should be able to change. This is not a calibration.
+
+Earlier readings stay as earlier records. `c_sens` 13.8, sensor 1 17, sensor 2 16. Cold-water check: other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15.
 
 ## Display colors and pins
 
@@ -183,7 +200,7 @@ Computer tests, no pyboard:
 python3 scripts/run_unit_tests.py
 ```
 
-That checks endless close at target 0, endless open at target 100%, relays staying on across calls, middle timed steps, steady display writes, HI and LO order, the 3-state mode hold, HI and LO blink 3 times with 0.5 seconds between blinks, return to 99 or 55, the green display layout, the button swap, hold-to-repeat, both sensor display start values, the valve proportion, and the clamp. It does not use the pyboard.
+That checks endless close at target 0, endless open at target 100%, relays staying on across calls, middle timed steps, steady display writes, HI and LO order, the 3-state mode hold, HI and LO blink 3 times with 0.5 seconds between blinks, return to 99 or 55, the green display layout, the button swap, hold-to-repeat, both sensor display start values, the valve proportion, the clamp, and that a stopped sensor read thread cannot freeze the last temperature. It does not use the pyboard.
 
 The regression map is in `regression/record.md`.
 

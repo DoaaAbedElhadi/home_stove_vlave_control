@@ -18,10 +18,20 @@
 # Sensor SPI stays the same:
 #   Sensor 1: SPI(1), chip select from main.py (X5)
 #   Sensor 2: SPI(2), chip select from main.py (Y5)
+# Sample reads run in a thread. If that thread stops, get_temp
+# restarts it and also reads in the main loop, so the last
+# temperature cannot stay frozen.
 
 from config import config
 from max6675 import OpenThermocoupleError, decode_bytes
 from time import sleep
+
+try:
+    from time import ticks_diff
+    from time import ticks_ms
+except ImportError:
+    ticks_diff = None
+    ticks_ms = None
 
 try:
     from tm1637 import TM1637
@@ -133,11 +143,15 @@ class SENSOR:
 
         self.temp_samples = []
         self.temp = config.temp_sens.fault_data
+        self._last_read_ms = None
+        self._thread_running = False
 
         if start_thread is None:
             start_thread = True
-        if start_thread and _thread is not None:
-            _thread.start_new_thread(self._read, [])
+        # Keep the thread when the board can start one. Tests pass start_thread=False.
+        self._want_thread = bool(start_thread and _thread is not None)
+        if self._want_thread:
+            self.start_read_thread()
 
     def temp_c(self, data):
         # Datasheet decode from max6675.py. No old FACTOR/FIX correction.
@@ -154,6 +168,19 @@ class SENSOR:
             self.temp_samples = self.temp_samples[-config.temp_sens.len_array:]
         self.temp = int(sum(self.temp_samples) / len(self.temp_samples))
 
+    def _now_ms(self):
+        if ticks_ms is not None:
+            return ticks_ms()
+        # Computer tests have no ticks_ms.
+        import time as time_mod
+        return int(time_mod.time() * 1000)
+
+    def _ms_since(self, then_ms):
+        now_ms = self._now_ms()
+        if ticks_diff is not None:
+            return ticks_diff(now_ms, then_ms)
+        return now_ms - then_ms
+
     def read_once(self):
         # Same SPI read as the recovered loop: CS low, 4 bytes, CS high.
         data = bytearray(4)
@@ -162,17 +189,70 @@ class SENSOR:
         self.cs.high()
         temp = self.temp_c(data)
         self.temp_add(temp)
+        self._last_read_ms = self._now_ms()
         return temp
 
-    def _read(self):
-        while True:
+    def start_read_thread(self):
+        # Start the sample thread. A later stop can call this again.
+        if not self._want_thread:
+            return False
+        if self._thread_running:
+            return True
+        # Mark running before the thread starts, so a second call
+        # does not start a second sample thread.
+        self._thread_running = True
+        try:
+            _thread.start_new_thread(self._read, [])
+            return True
+        except Exception as e:
+            self._thread_running = False
+            print(e)
+            return False
+
+    def _reads_are_stale(self):
+        # No sample yet, or no sample for one main-loop second.
+        if self._last_read_ms is None:
+            return True
+        stale_after_ms = int(config.main.loop_delay * 1000)
+        return self._ms_since(self._last_read_ms) > stale_after_ms
+
+    def ensure_reads(self):
+        # get_temp used to return the last stored value only.
+        # If the read thread stopped, that last value stayed forever.
+        if not self._want_thread:
+            # Tests and any run with no thread still take a fresh SPI read.
+            self.read_once()
+            return
+        thread_stopped = not self._thread_running
+        stale = self._reads_are_stale()
+        if thread_stopped:
+            print('SENSOR {}: read thread stopped, restarting'.format(self.spi_num))
+            self.start_read_thread()
+        if thread_stopped or stale:
+            # Read in this loop so a dead thread cannot freeze the last temp.
             try:
                 self.read_once()
-                sleep(config.temp_sens.sample_interval)
             except Exception as e:
                 print(e)
 
+    def _read(self):
+        self._thread_running = True
+        try:
+            while True:
+                try:
+                    self.read_once()
+                    sleep(config.temp_sens.sample_interval)
+                except Exception as e:
+                    print(e)
+                    # Do not spin if a read keeps failing.
+                    sleep(config.temp_sens.sample_interval)
+        finally:
+            # KeyboardInterrupt is not an Exception, so it leaves this loop.
+            # Mark the thread stopped so the main loop can restart it.
+            self._thread_running = False
+
     def get_temp(self):
+        self.ensure_reads()
         print(self.temp)
         print(self.temp_samples)
         self.display.display_temp(self.temp)
