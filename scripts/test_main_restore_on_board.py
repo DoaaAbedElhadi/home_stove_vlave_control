@@ -78,15 +78,16 @@ def test_main_restore(backup_dir, log_path=None):
     fd = bench.open_serial()
     try:
         bench.soft_reboot(fd, log)
-        boot_text = wait_text(
+        boot_text = ''.join(log)
+        boot_text += wait_text(
             fd,
             log,
             8,
-            ['BOOT: refuse short main.py', 'BOOT: main.py cut', '>>>'],
+            ['BOOT: refuse short main.py'],
         )
         if 'SET:' in boot_text:
             raise SystemExit('short main.py still ran the controller')
-        if 'BOOT: refuse short main.py' not in boot_text and '>>>' not in boot_text:
+        if 'BOOT: refuse short main.py' not in boot_text:
             raise SystemExit('boot.py did not refuse the short main.py')
         print('short main.py did not run the controller')
 
@@ -112,7 +113,8 @@ def test_main_restore(backup_dir, log_path=None):
             log.append(out)
             sys.stdout.write(out)
         bench.soft_reboot(fd, log)
-        run_text = wait_text(fd, log, 20, ['SET:'])
+        # Start close can take close_travel_time 105 s. Wait for SET.
+        run_text = wait_text(fd, log, 160, ['SET:'])
         if 'SET:' not in run_text:
             raise SystemExit('controller did not run after main.py restore')
         print('controller ran after restore')
