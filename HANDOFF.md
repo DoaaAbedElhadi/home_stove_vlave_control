@@ -4,6 +4,40 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
+Doaa sent live readings after the freeze fix and the faster display change. Date: 2026-12-31. `c` is `c_sens`. `1` is sensor 1 display. `2` is sensor 2 display.
+
+- c=16.2 1=20 2=19
+- c=32 1=32 2=32
+- c=37.1 1=38 2=37
+- c=39.4 1=41 2=40
+- c=40.9 1=44 2=42
+- c=44.5 1=45 2=44
+- c=40.9 1=42 2=42
+- c=54.3 1=54 2=55
+- c=58.2 1=58 2=58
+- c=56.8 1=56 2=56
+- c=56.2 1=55 2=54
+- c=55.5 1=54 2=53
+- c=56.8 1=58 2=58
+- c=50.4 1=51 2=51
+- c=59.6 1=60 2=60
+- c=61.9 1=64 2=64
+- c=63.5 1=66 2=65
+
+Conclusion: displays follow `c_sens` up and down. Freeze looks fixed. Faster display is in use. Most gaps are about 1 to 3 degrees. Cold start was high (16.2 vs 20 and 19). Gap is not constant, so calibration stays open. Do not add an offset.
+
+This step records those readings. It does not change board code. Nothing was written to the pyboard. The valve was not run. Working code in `controller/` was not changed.
+
+Pins stay the same:
+
+- Sensor 1: chip select `X5`, SO `X7`, SCK `X6`, SPI(1). Display CLK `Y1`, DIO `Y2`.
+- Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`, SPI(2). Display CLK `X9`, DIO `X10`.
+- Set display: clock `Y3`, data `Y4`.
+
+How to test: watch the middle and bottom displays while `c_sens` goes up and down. The displays should follow. This is not a calibration.
+
+Earlier faster-display notes stay below.
+
 The temperature displays changed slowly. Live serial on 2026-12-31 from 09:19:23 to 09:20:53 IST showed the cause.
 
 The sample thread already took a new MAX6675 read about every 0.25 s. The sample arrays changed. The shown value was still the average of 30 samples, cut to a whole degree with `int()`.
@@ -152,6 +186,28 @@ Later recorded reading, 2026-12-31:
 - Sensor 2: 16
 - Close relays stayed on
 
+Live readings after the freeze fix and the faster display change, 2026-12-31:
+
+- c=16.2 1=20 2=19
+- c=32 1=32 2=32
+- c=37.1 1=38 2=37
+- c=39.4 1=41 2=40
+- c=40.9 1=44 2=42
+- c=44.5 1=45 2=44
+- c=40.9 1=42 2=42
+- c=54.3 1=54 2=55
+- c=58.2 1=58 2=58
+- c=56.8 1=56 2=56
+- c=56.2 1=55 2=54
+- c=55.5 1=54 2=53
+- c=56.8 1=58 2=58
+- c=50.4 1=51 2=51
+- c=59.6 1=60 2=60
+- c=61.9 1=64 2=64
+- c=63.5 1=66 2=65
+
+Displays follow `c_sens` up and down. Freeze looks fixed. Faster display is in use. Most gaps are about 1 to 3 degrees. Cold start was high (16.2 vs 20 and 19). Gap is not constant, so calibration stays open.
+
 This is a recorded reading only. It is not a calibration fix. Do not invent an offset from these numbers. Calibration stays pending. See `docs/sensor-check.md`.
 
 ## Working code folder
@@ -231,7 +287,7 @@ Still in `recovered-pyboard/`:
 
 ## How to test
 
-The faster latest-sample display is on the board. Do not run the valve for this check. After this copy, Doaa can watch the middle and bottom displays. A new whole degree should show in about 0.25 s, not after a long wait.
+The faster latest-sample display is on the board. Doaa sent live readings after the freeze fix and the faster display change. Displays followed `c_sens` up and down. Freeze looks fixed. Faster display is in use. Do not run the valve for this check. This is not a calibration.
 
 Computer tests, no pyboard:
 
@@ -265,4 +321,5 @@ When a later session is allowed to copy files to the board:
 18. Earlier readings: other thermometers 21.6, 22.6, 23. Sensor 1 showed 26. Sensor 2 showed 25. Do not treat that as a calibration.
 19. Cold-water check: other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15. Record only. Do not invent an offset.
 20. Later recorded reading: `c_sens` 13.8, sensor 1 17, sensor 2 16. Close relays stayed on. Record only. Do not invent an offset.
-21. Do not treat this as a working release until Doaa checks the new board copy.
+21. Live readings after the freeze fix and the faster display change: displays followed `c_sens` up and down, from 16.2 to 63.5. Most gaps were about 1 to 3 degrees. Cold start was high (16.2 vs 20 and 19). Gap is not constant. Record only. Do not invent an offset.
+22. Do not treat this as a working release until Doaa checks the new board copy.
