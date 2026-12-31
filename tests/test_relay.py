@@ -29,6 +29,36 @@ class RelayTest(unittest.TestCase):
         relay.deactivate()
         self.assertEqual(pin.value(), 1)
 
+    def test_close_sets_both_active_low_pins_to_0(self):
+        pin_1 = FakePin(1)
+        pin_2 = FakePin(1)
+        relay_1 = RELAY(pin_1, active_low=True)
+        relay_2 = RELAY(pin_2, active_low=True)
+        relay_1.activate()
+        relay_2.activate()
+        self.assertEqual(pin_1.value(), 0)
+        self.assertEqual(pin_2.value(), 0)
+
+    def test_open_sets_one_active_low_pin_on_and_one_off(self):
+        pin_1 = FakePin(1)
+        pin_2 = FakePin(1)
+        relay_1 = RELAY(pin_1, active_low=True)
+        relay_2 = RELAY(pin_2, active_low=True)
+        relay_2.deactivate()
+        relay_1.activate()
+        self.assertEqual(pin_1.value(), 0)
+        self.assertEqual(pin_2.value(), 1)
+
+    def test_hold_sets_both_active_low_pins_to_1(self):
+        pin_1 = FakePin(0)
+        pin_2 = FakePin(0)
+        relay_1 = RELAY(pin_1, active_low=True)
+        relay_2 = RELAY(pin_2, active_low=True)
+        relay_1.deactivate()
+        relay_2.deactivate()
+        self.assertEqual(pin_1.value(), 1)
+        self.assertEqual(pin_2.value(), 1)
+
 
 if __name__ == '__main__':
     unittest.main()

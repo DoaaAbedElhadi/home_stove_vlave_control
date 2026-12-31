@@ -4,6 +4,40 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
+Doaa said the relays are not working properly. This step fixes the valve drive.
+
+What was wrong:
+
+- Mode 1 ignored the set temperature. The valve used only 55 and 99.
+- A middle move could change again on the next 1 s loop. There was no hold wait.
+- Live serial on 2026-12-31 about 10:00 IST: sensor 1 was 52, sensor 2 was 51, `NEW=>0`, and both close relays stayed on. That matches target 0 below the lower limit 55. It is not a calibration.
+
+New relay behavior, pins `X12` and `X11`, both active-low. On means the pin is 0. Off means the pin is 1.
+
+- Close: both relays on.
+- Open: relay 1 on `X12` on, relay 2 on `X11` off.
+- Hold: both relays off.
+- A middle move uses the current position, opens or closes, waits the step time, then turns both relays off.
+- After that hold, wait 3 seconds before the next position change.
+- At or below 55: target 0. The close drive stays on until the temperature asks for a new position.
+- At or above the set temperature: target full travel. The open drive stays on until a new target is needed.
+- Between 55 and the set temperature: open in proportion.
+- Lower limit stays 55. High limit stays 99. Travel stays 105 s.
+- No temperature offset was added. Live `c_sens` readings were not used as calibration.
+
+Pins stay the same:
+
+- Relays: `X12` and `X11`. Both active-low.
+- Sensor 1: chip select `X5`, SO `X7`, SCK `X6`, SPI(1). Display CLK `Y1`, DIO `Y2`.
+- Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`, SPI(2). Display CLK `X9`, DIO `X10`.
+- Set display: clock `Y3`, data `Y4`.
+
+How to test: `python3 scripts/run_unit_tests.py`. After the board copy, reset and wait for the start close. Watch serial relay lines. Close prints both pins `activate, set to 0`. Open prints `X12` activate and `X11` deactivate. After a middle step both pins print `deactivate, set to 1`. Below 55, close relays stay on. Do not connect the valve to mains if that is unsafe. This is not a calibration.
+
+Board copy notes for this step come after merge.
+
+Earlier live-reading notes stay below.
+
 Doaa sent live readings after the freeze fix and the faster display change. Date: 2026-12-31. `c` is `c_sens`. `1` is sensor 1 display. `2` is sensor 2 display.
 
 - c=16.2 1=20 2=19
@@ -148,17 +182,21 @@ Displays should stay steady. They should not flash on each refresh.
 
 ## Valve rule
 
+- The valve acts from the set temperature and the lower limit
 - At or below 55: position 0, closed
-- At or above 99: position `open_travel_time`, open
-- Between 55 and 99: `open_part = (measured_temp - 55) / (99 - 55)`, then times `open_travel_time`
+- At or above the set temperature: position `open_travel_time`, open
+- Between 55 and the set temperature: `open_part = (measured_temp - 55) / (set_temp - 55)`, then times `open_travel_time`
+- Set temperature stays between 55 and 99. High limit 99 still caps the set
 - Clamp the target between 0 and full travel
 - Open uses `open_travel_time`. Close uses `close_travel_time`. Both are 105 from Doaa's measurement
 - Target 0: keep closing with no time limit until a new target is needed
 - Target 100%: keep opening with no time limit until a new target is needed
-- Middle positions: timed steps from the two travel times
+- Middle positions: timed steps from the two travel times, then both relays off
+- After a middle hold, wait 3 seconds before the next position change
 - End drives do not block temperature reads
 - Mode 1 uses sensor 1
 - Mode 2 uses the agreed two-sensor order
+- Close: both relays on. Open: one relay on and one relay off. Hold: both relays off
 
 ## Sensor readings
 
@@ -216,13 +254,13 @@ Use `controller/` for later board copies. Do not copy files from `recovered-pybo
 
 - `controller/tmp_set.py`: set temperature, buttons, hold-to-repeat, display 3, save file, mode digit, HI/LO order
 - `controller/mode_switch.py`: 3-state mode hold. Middle keeps the latest stable mode
-- `controller/valve_rule.py`: timed valve proportion, clamp, two-sensor order
+- `controller/valve_rule.py`: timed valve proportion from the set temperature and the lower limit, clamp, two-sensor order
 - `controller/max6675.py`: MAX6675 datasheet decode
 - `controller/temp_sens.py`: live reads use `max6675.py`. Display pins stay the same. Sensor displays do not blank on each refresh. The shown value is the latest valid sample. Each read still waits 250 ms after CS goes high.
 - `controller/config.py`: recovered values, plus the two travel times, swapped button pins, and 0.5 second blink gap
 - `controller/main.py`: shows both sensor displays, uses `valve_rule.py`, writes the mode on the green display, holds the 3-state mode. Each loop still reads temperature, then calls `positioning`
-- `controller/faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`, clamp 0 to full travel. Target 0 keeps closing. Target full travel keeps opening. Those end drives stay on across loops. Middle positions still use timed steps
-- `controller/relay.py`: copy of the recovered module
+- `controller/faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`, clamp 0 to full travel. Target 0 keeps closing. Target full travel keeps opening. Those end drives stay on across loops. Middle positions use timed steps, then both relays off, then a 3 second hold
+- `controller/relay.py`: copy of the recovered module. Active-low on `X12` and `X11`
 - `controller/tm1637.py`: working display driver. `show()` writes all 4 digits. It does not blank first
 
 ## What `boot.py` does
@@ -283,11 +321,13 @@ Still in `recovered-pyboard/`:
 - Displays use TM1637 clock and data, not SPI.
 - Plus button: `Y12` and `5V`. Minus button: `Y11` and `5V`.
 - Faucet relays: `X12` and `X11`. Both active-low.
+- Close: both relays on. Open: `X12` on and `X11` off. Hold: both relays off.
 - Travel times in working config: `open_travel_time` 105, `close_travel_time` 105.
+- Hold after a middle step: `hold_seconds` 3.
 
 ## How to test
 
-The faster latest-sample display is on the board. Doaa sent live readings after the freeze fix and the faster display change. Displays followed `c_sens` up and down. Freeze looks fixed. Faster display is in use. Do not run the valve for this check. This is not a calibration.
+The valve drive fix is in `controller/`. After the board copy, watch the relay serial lines. Below 55, both close relays stay on. A middle target should open or close, then both relays off, then wait 3 seconds. Changing the set temperature should change the valve target. Do not connect the valve to mains if that is unsafe. This is not a calibration.
 
 Computer tests, no pyboard:
 
@@ -295,7 +335,7 @@ Computer tests, no pyboard:
 python3 scripts/run_unit_tests.py
 ```
 
-That checks endless close at target 0, endless open at target 100%, relays staying on across calls, middle timed steps, steady display writes, HI and LO order, the 3-state mode hold, HI and LO blink 3 times with 0.5 seconds between blinks, return to 99 or 55, the green display layout, the button swap, hold-to-repeat, both sensor display start values, the valve proportion, the clamp, that a stopped sensor read thread cannot freeze the last temperature, that a sensor read waits for the MAX6675 conversion, and that the shown temperature follows the latest valid sample. It does not use the pyboard.
+That checks endless close at target 0, endless open at target 100%, relays staying on across calls, middle timed steps, close both relays on, open one relay on and one off, hold both relays off, a 3 second hold before the next move, the valve target from the set temperature and the lower limit, steady display writes, HI and LO order, the 3-state mode hold, HI and LO blink 3 times with 0.5 seconds between blinks, return to 99 or 55, the green display layout, the button swap, hold-to-repeat, both sensor display start values, the valve proportion, the clamp, that a stopped sensor read thread cannot freeze the last temperature, that a sensor read waits for the MAX6675 conversion, and that the shown temperature follows the latest valid sample. It does not use the pyboard.
 
 The regression map is in `regression/record.md`.
 
@@ -315,7 +355,8 @@ When a later session is allowed to copy files to the board:
 12. Switch to 2-sensor mode, then back to 1-sensor mode. The bottom display should not stay on a wrong leftover `----`.
 13. Room temp near 25 should keep the valve target at 0, not a negative number. The close drive should stay on until the target changes. Temperature reads should continue.
 14. If the target becomes 100%, the open drive should stay on until the target changes. Temperature reads should continue.
-15. A middle target should stop the end drive and use a timed step.
+15. A middle target should stop the end drive and use a timed step. Then both relays should turn off. Wait 3 seconds before the next position change.
+15a. Change the set temperature. The valve target should change. Below 55 the target should stay 0.
 16. Use room temperature, or cold or hot water that Doaa brings.
 17. Check the water temperature with the other thermometer. Doaa named that thermometer `c_sens`.
 18. Earlier readings: other thermometers 21.6, 22.6, 23. Sensor 1 showed 26. Sensor 2 showed 25. Do not treat that as a calibration.

@@ -55,9 +55,13 @@ class FakeRelay:
 class FakeSleep:
     def __init__(self):
         self.calls = []
+        self.during = []
+        self.watch = None
 
     def __call__(self, seconds):
         self.calls.append(seconds)
+        if self.watch is not None:
+            self.during.append(self.watch())
 
 
 class FakeClock:
