@@ -6,6 +6,8 @@ Start with `HANDOFF.md`. Sensor decode and the calibration note are in `docs/sen
 
 Current status: lower limit 40, high limit 99, live set 61. Freeze looks fixed. Bench relay cases passed. Calibration is still open. Live system test is next.
 
+After a power cycle, check board files with `python3 scripts/check_board_files.py LOG_PATH`. Copy and restore with `python3 scripts/copy_controller_to_pyboard.py BACKUP_DIR`. That copy also writes the known good `boot.py`.
+
 - Working code: `controller/`
 - Timed valve rule: `controller/valve_rule.py`
 - New MAX6675 decode: `controller/max6675.py`

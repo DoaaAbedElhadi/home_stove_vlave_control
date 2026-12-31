@@ -48,10 +48,15 @@ todos:
 
 # Stove valve control
 
-Working code is in `controller/`. This step records the current status. It does not change controller code. Nothing is written to the pyboard.
+Working code is in `controller/`. After the lamp power-cycle test, `boot.py` was still good. `main.py` was truncated to 5120 bytes. It was restored. The controller is running again.
 
 Current status:
 
+- After the LED lamp test with USB disconnected, `boot.py` was 977 bytes and matched the repo. It was not `0xFF`.
+- `main.py` was truncated to 5120 bytes. The repo file is 7893 bytes. Soft reboot sat at the REPL.
+- `main.py` was restored. The controller ran. Set 61. Target 0.
+- Check board files with `python3 scripts/check_board_files.py LOG_PATH`.
+- Copy restores controller files and the known good `boot.py`.
 - Lower limit is 40. High limit is 99. Live set temperature is 61. Doaa said 61 is OK.
 - Freeze looks fixed. Displays follow temperature. Faster display shows the latest sample about every 0.25 s.
 - Calibration is still open. Doaa is not fully sure about `c_sens`. No offset was added.

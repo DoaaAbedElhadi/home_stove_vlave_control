@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # Fixed script: back up pyboard files, then copy controller code.
-# Copy only the working controller modules.
-# Keep boot.py and set_temp.txt.
+# Copy only the working controller modules and the known good boot.py.
+# Keep set_temp.txt.
+# Restore boot.py from the repo when it is missing, all 0xFF, or different.
 # Remove unused files so the small pyboard flash stays clean.
 # Remove unused files before the copy, so the small flash has room.
 # After each write, remove macOS sidecar files. Those files are 4 KB each.
@@ -16,6 +17,7 @@ import sys
 BOARD = os.environ.get('PYBOARD_VOLUME', '/Volumes/PYBOARD')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTROLLER = os.path.join(ROOT, 'controller')
+BOOT = os.path.join(ROOT, 'boot.py')
 FILES = [
     'config.py',
     'faucet.py',
@@ -127,9 +129,42 @@ def copy_controller(board=None):
         print('copied {} {}'.format(name, sha256(src)))
 
 
+def boot_needs_restore(board=None):
+    # True when boot.py is missing, empty, all 0xFF, or not the repo file.
+    if board is None:
+        board = BOARD
+    path = os.path.join(board, 'boot.py')
+    if not os.path.isfile(path):
+        return True
+    data = open(path, 'rb').read()
+    if not data:
+        return True
+    if all(byte == 0xFF for byte in data):
+        return True
+    return sha256(path) != sha256(BOOT)
+
+
+def copy_boot(board=None):
+    # Write the known good boot.py from the repo.
+    if board is None:
+        board = BOARD
+    dst = os.path.join(board, 'boot.py')
+    try:
+        write_file(BOOT, dst)
+    except OSError:
+        remove_unused(board)
+        write_file(BOOT, dst)
+    remove_unused(board)
+    if sha256(BOOT) != sha256(dst):
+        raise SystemExit('copy hash mismatch: boot.py')
+    print('copied boot.py {}'.format(sha256(BOOT)))
+
+
 def read_back(board=None):
     if board is None:
         board = BOARD
+    if sha256(BOOT) != sha256(os.path.join(board, 'boot.py')):
+        raise SystemExit('read-back mismatch: boot.py')
     for name in FILES:
         src = os.path.join(CONTROLLER, name)
         dst = os.path.join(board, name)
@@ -149,6 +184,9 @@ def copy_to_board(backup_dir, board=None):
     print('backed up {} files to {}'.format(len(copied), backup_dir))
     # Free space before writing. Unused files can fill the small flash.
     remove_unused(board)
+    if boot_needs_restore(board):
+        print('boot.py needs restore')
+    copy_boot(board)
     copy_controller(board)
     remove_unused(board)
     read_back(board)
