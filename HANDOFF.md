@@ -34,7 +34,7 @@ Pins stay the same:
 
 How to test: `python3 scripts/run_unit_tests.py`. After the board copy, reset and wait for the start close. Watch serial relay lines. Close prints both pins `activate, set to 0`. Open prints `X12` activate and `X11` deactivate. After a middle step both pins print `deactivate, set to 1`. Below 55, close relays stay on. Do not connect the valve to mains if that is unsafe. This is not a calibration.
 
-Board copy notes for this step come after merge.
+Board copy on 2026-12-31 after merge `63e3c622704dfba3086a0ef672c5171c508dd9e1`. Backup: `/Users/tahamassalha/stove_valve/recovered-pyboard/before-valve-drive-copy/`. Copied controller files. Read-back hashes matched. Soft reboot after REPL. Start close: both `X12` and `X11` `activate, set to 0`. After start close, both pins `deactivate, set to 1`. Then target 0 kept both close relays on while the sensors were at or below 55. At sensor 1 = 56 and set temp 60, `NEW=>21.0`. Close relays turned off. Open used `X12` on and `X11` off. After that step both relays turned off. A later `NEW=>42.0` waited before the next open. At set temp 60, `NEW=>105` kept the open drive on. `main.py` was left running. This serial watch saw pin lines only. It did not watch relay clicks or valve motion. The valve was not connected to mains by this step. No temperature offset.
 
 Earlier live-reading notes stay below.
 
