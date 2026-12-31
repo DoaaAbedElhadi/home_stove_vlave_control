@@ -85,9 +85,10 @@ def test_main_restore(backup_dir, log_path=None):
             8,
             ['BOOT: refuse short main.py'],
         )
-        if 'SET:' in boot_text:
+        after = boot_text.split('soft reboot')[-1]
+        if 'SET:' in after:
             raise SystemExit('short main.py still ran the controller')
-        if 'BOOT: refuse short main.py' not in boot_text:
+        if 'BOOT: refuse short main.py' not in after:
             raise SystemExit('boot.py did not refuse the short main.py')
         print('short main.py did not run the controller')
 
