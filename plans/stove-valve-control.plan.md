@@ -48,15 +48,18 @@ todos:
 
 # Stove valve control
 
-Working code is in `controller/`. After the lamp power-cycle test, `boot.py` was still good. `main.py` was truncated to 5120 bytes. It was restored. The controller is running again.
+Working code is in `controller/`. After the lamp power-cycle test, `boot.py` was still good. `main.py` was truncated to 5120 bytes. It was restored. The controller now writes a small `log.txt` for offline debug.
 
 Current status:
 
 - After the LED lamp test with USB disconnected, `boot.py` was 977 bytes and matched the repo. It was not `0xFF`.
-- `main.py` was truncated to 5120 bytes. The repo file is 7893 bytes. Soft reboot sat at the REPL.
-- `main.py` was restored. The controller ran. Set 61. Target 0.
+- `main.py` was truncated to 5120 bytes. The exact cause of that cut was not proven. It was restored.
+- The board writes `log.txt`. The file is capped at 4096 bytes. It logs set temperature, both sensors, target, and relay states when a value changes, or every 60 s.
+- On start, the log also writes `boot.py` and `main.py` sizes. A file check matters then.
+- Measure free space with `python3 scripts/check_board_space.py LOG_PATH`.
+- Read the log with `python3 scripts/read_board_log.py`.
 - Check board files with `python3 scripts/check_board_files.py LOG_PATH`.
-- Copy restores controller files and the known good `boot.py`.
+- Copy restores controller files and the known good `boot.py`. It keeps `log.txt`.
 - Lower limit is 40. High limit is 99. Live set temperature is 61. Doaa said 61 is OK.
 - Freeze looks fixed. Displays follow temperature. Faster display shows the latest sample about every 0.25 s.
 - Calibration is still open. Doaa is not fully sure about `c_sens`. No offset was added.

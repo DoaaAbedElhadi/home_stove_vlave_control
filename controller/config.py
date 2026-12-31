@@ -69,3 +69,11 @@ config.fau['lower_position'] = 1
 # Wait this many seconds before the next position change.
 # 3 seconds is a few seconds. It is not a measured valve time.
 config.fau['hold_seconds'] = 3
+
+config['log'] = Config()
+# Offline debug log. Doaa can read this file after a live run.
+config.log['file'] = 'log.txt'
+# Cap so the small flash does not fill. 4096 bytes is 8 FAT clusters.
+config.log['max_bytes'] = 4096
+# Slow interval. Do not write every 1 s loop.
+config.log['interval_s'] = 60

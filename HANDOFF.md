@@ -6,6 +6,45 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 Date: 2026-12-31.
 
+Doaa asked how much empty space is on the pyboard. She also asked for a very simple small txt log on the board, so she can debug offline after a live run. She cannot connect the iMac in production because it is too far.
+
+This step measured free space, added `log.txt`, and kept the board clean.
+
+Last check, before this step: `boot.py` was OK. `main.py` had been truncated to 5120 bytes and was restored. The exact cause of that cut was not proven.
+
+What changed:
+
+- Free space is measured with `python3 scripts/check_board_space.py LOG_PATH`.
+- New module `controller/log.py`. The board writes `log.txt`.
+- The log keeps set temperature, both sensors, target, relay 1, relay 2, and a short reason.
+- Reasons: `boot`, `change`, `interval`, `file`.
+- On start, the log writes `boot.py` and `main.py` sizes. A file check matters then.
+- The log writes only when a value changes, or every 60 s. It does not write every loop.
+- `log.txt` is capped at 4096 bytes. Oldest lines are dropped when it is full.
+- Copy keeps `log.txt`. Copy still keeps `set_temp.txt` and `boot.py`.
+- Read the log later with `python3 scripts/read_board_log.py`. Or open `log.txt` on the `PYBOARD` drive.
+
+How Doaa reads the log later:
+
+1. Take the board off the heating system.
+2. Plug USB into the iMac. Wait for the `PYBOARD` drive.
+3. Open `log.txt` on that drive. Or run `python3 scripts/read_board_log.py`.
+4. Eject the `PYBOARD` drive before unplugging USB.
+
+Pins stay the same:
+
+- Relays: relay 1 `X12`, relay 2 `X11`. Both active-low.
+- Relay 1 / `X12` goes to L1. Relay 2 / `X11` goes to the switched control. N is connected directly.
+- Sensor 1: chip select `X5`, SO `X7`, SCK `X6`, SPI(1). Display CLK `Y1`, DIO `Y2`.
+- Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`, SPI(2). Display CLK `X9`, DIO `X10`.
+- Set display: clock `Y3`, data `Y4`.
+- Mode: `X1`.
+- Plus button: `Y12` and `5V`. Minus button: `Y11` and `5V`.
+
+How to test: `python3 scripts/run_unit_tests.py`. Measure space with `python3 scripts/check_board_space.py LOG_PATH`. After a board copy, run `python3 scripts/check_board_files.py LOG_PATH` and `python3 scripts/check_board_limits.py LOG_PATH`. `main.py` should print `SET` and sensor lines. Then run `python3 scripts/read_board_log.py`. `log.txt` should show set, both sensors, target, relay states, and `why=`. After a live run, bring the board back, plug USB, and read `log.txt`. Eject the `PYBOARD` drive before unplugging USB. Do not keep USB and the external supply connected together. This is not a calibration.
+
+Earlier current-status notes stay below.
+
 Doaa connected 2 LED lamps, one on each relay. She used only the external power supply, with USB disconnected. Then she disconnected the power supply and connected it again. She thought `boot.py` was corrupted again.
 
 This step checked the board, restored the truncated `main.py`, and added fixed scripts so the same check and restore can be repeated.

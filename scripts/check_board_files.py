@@ -16,6 +16,7 @@ BOARD = os.environ.get('PYBOARD_VOLUME', '/Volumes/PYBOARD')
 FILES = [
     'config.py',
     'faucet.py',
+    'log.py',
     'main.py',
     'max6675.py',
     'mode_switch.py',

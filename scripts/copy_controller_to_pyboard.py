@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Fixed script: back up pyboard files, then copy controller code.
 # Copy only the working controller modules and the known good boot.py.
-# Keep set_temp.txt.
+# Keep set_temp.txt and log.txt.
 # Restore boot.py from the repo when it is missing, all 0xFF, or different.
 # Remove unused files so the small pyboard flash stays clean.
 # Remove unused files before the copy, so the small flash has room.
@@ -21,6 +21,7 @@ BOOT = os.path.join(ROOT, 'boot.py')
 FILES = [
     'config.py',
     'faucet.py',
+    'log.py',
     'main.py',
     'max6675.py',
     'mode_switch.py',
@@ -31,9 +32,11 @@ FILES = [
     'valve_rule.py',
 ]
 # boot.py starts the board. set_temp.txt holds the saved set temperature.
+# log.txt is the small offline debug log. Keep it across copies.
 KEEP = FILES + [
     'boot.py',
     'set_temp.txt',
+    'log.txt',
 ]
 
 
@@ -72,7 +75,7 @@ def backup(backup_dir, board=None):
 
 
 def remove_unused(board=None):
-    # Keep only the controller modules, boot.py, and set_temp.txt.
+    # Keep only the controller modules, boot.py, set_temp.txt, and log.txt.
     if board is None:
         board = BOARD
     if not os.path.isdir(board):
@@ -177,6 +180,24 @@ def read_back(board=None):
     print('board kept only needed files')
 
 
+def keep_log_file(board=None):
+    # Keep an existing log.txt. Create an empty one if it is missing.
+    if board is None:
+        board = BOARD
+    path = os.path.join(board, 'log.txt')
+    if os.path.isfile(path):
+        print('kept log.txt')
+        return
+    handle = open(path, 'wb')
+    try:
+        handle.write(b'')
+        handle.flush()
+        os.fsync(handle.fileno())
+    finally:
+        handle.close()
+    print('created empty log.txt')
+
+
 def copy_to_board(backup_dir, board=None):
     if board is None:
         board = BOARD
@@ -188,6 +209,7 @@ def copy_to_board(backup_dir, board=None):
         print('boot.py needs restore')
     copy_boot(board)
     copy_controller(board)
+    keep_log_file(board)
     remove_unused(board)
     read_back(board)
     return 0

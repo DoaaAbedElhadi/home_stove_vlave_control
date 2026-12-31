@@ -45,6 +45,13 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(config.tmp_set.set_temp_file, 'set_temp.txt')
         self.assertFalse(hasattr(config.tmp_set, 'last_tmp_file'))
 
+    def test_log_file_is_small_and_slow(self):
+        self.assertEqual(config.log.file, 'log.txt')
+        self.assertEqual(config.log.max_bytes, 4096)
+        self.assertEqual(config.log.interval_s, 60)
+        self.assertGreaterEqual(config.log.interval_s, 30)
+        self.assertLessEqual(config.log.max_bytes, 4096)
+
 
 if __name__ == '__main__':
     unittest.main()

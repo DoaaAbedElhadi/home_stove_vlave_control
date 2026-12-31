@@ -24,6 +24,7 @@ from machine import Pin
 from faucet import FAU
 from valve_rule import target_position
 from mode_switch import ModeSwitch
+from log import BoardLog
 
 # Bench test only. Missing file means use the real sensors.
 SIM_TEMP_FILE = 'sim_temp.txt'
@@ -101,6 +102,8 @@ class Main():
         # True after this step has started a drive or a hold.
         self.bench_step_started = False
         self.bench_step_started_at = None
+        # Small local log. Writes log.txt only on change, boot, or interval.
+        self.log = BoardLog()
 
     def _bench_step(self):
         if not self.bench_steps:
@@ -147,6 +150,8 @@ class Main():
         self.tmp_set.set_mode(DISPLAY.ACTIVE_SENSORS)
 
     def run(self):
+        # File sizes matter after a power cycle. A later file check can compare them.
+        self.log.write_file_sizes()
         while True:
 
             active_sensors = self._read_mode()
@@ -191,6 +196,15 @@ class Main():
             )
             print('[MAIN]:NEW=>{}'.format(new_position))
             self.fau.positioning(new_position)
+            relay_1_on, relay_2_on = self.fau.relay_states()
+            self.log.maybe_write(
+                usr_tmp,
+                current_tmp_1,
+                current_tmp_2,
+                new_position,
+                relay_1_on,
+                relay_2_on,
+            )
             self._advance_bench(new_position)
             sleep(config.main.loop_delay)
 

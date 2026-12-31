@@ -59,6 +59,15 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(pin_1.value(), 1)
         self.assertEqual(pin_2.value(), 1)
 
+    def test_is_on_reads_active_low_pin(self):
+        pin = FakePin(1)
+        relay = RELAY(pin, active_low=True)
+        self.assertFalse(relay.is_on())
+        relay.activate()
+        self.assertTrue(relay.is_on())
+        relay.deactivate()
+        self.assertFalse(relay.is_on())
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -186,6 +186,18 @@ class FAU():
 
         self.current_position = new_position
 
+    def _relay_is_on(self, relay):
+        if hasattr(relay, 'is_on'):
+            return relay.is_on()
+        return bool(getattr(relay, 'active', False))
+
+    def relay_states(self):
+        # True means that relay is on.
+        return (
+            self._relay_is_on(self.relay_1),
+            self._relay_is_on(self.relay_2),
+        )
+
     def get_current_position(self):
         return self.current_position
 
