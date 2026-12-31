@@ -6,6 +6,38 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 Date: 2026-12-31.
 
+Doaa confirmed: in production USB is used only as a power supply, together with the 220V supply. The log must still be written in that case.
+
+This step changes the log so USB power alone does not skip `/flash/log.txt`.
+
+What changed:
+
+- Old code treated USB power as a USB host, because `USB_VBUS` is high when USB power is present. That skipped the log.
+- New code treats a USB host as a computer using USB serial. USB power alone is not a host.
+- Production USB power, with the 220V supply, still writes the log.
+- The log stays on the board at `/flash/log.txt`. Cap 4096 bytes. Keep 8192 free bytes.
+- Save only new lines and errors. Drop old lines. Skip a write if flash is low.
+- If a computer is using USB, the log still skips writes. That keeps the USB drive and the board from writing flash at the same time.
+- `boot.py` still does not write flash while USB is connected.
+
+Pins stay the same:
+
+- Relays: relay 1 `X12`, relay 2 `X11`. Both active-low.
+- Relay 1 / `X12` goes to L1. Relay 2 / `X11` goes to the switched control. N is connected directly.
+- Sensor 1: chip select `X5`, SO `X7`, SCK `X6`, SPI(1). Display CLK `Y1`, DIO `Y2`.
+- Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`, SPI(2). Display CLK `X9`, DIO `X10`.
+- Set display: clock `Y3`, data `Y4`.
+- Mode: `X1`.
+- Plus button: `Y12` and `5V`. Minus button: `Y11` and `5V`.
+
+How to test: `python3 scripts/run_unit_tests.py`. After a board copy, run `python3 scripts/check_board_files.py LOG_PATH` and `python3 scripts/check_board_limits.py LOG_PATH`. `main.py` should print `SET` and sensor lines. Then run `python3 scripts/read_board_log.py`. With USB used only as power, `log.txt` should show set, both sensors, target, relay states, and `why=`. If the iMac is using USB, the log may stay as it was, because a USB host still skips writes. Eject the board drive before unplugging USB. This is not a calibration.
+
+Earlier current-status notes stay below.
+
+## Earlier log and space status
+
+Date: 2026-12-31.
+
 Doaa asked how much empty space is on the pyboard. She also asked for a very simple small txt log on the board, so she can debug offline after a live run. She cannot connect the iMac in production because it is too far.
 
 This step measured free space, added `log.txt`, and kept the board clean.

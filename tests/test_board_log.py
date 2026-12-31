@@ -19,6 +19,7 @@ from log import board_log_path
 from log import pack_log
 from log import trim_text
 from log import unpack_log
+from log import usb_host_connected
 from config import config
 
 
@@ -133,7 +134,8 @@ class BoardLogTest(unittest.TestCase):
         self.assertIn('interval_s', text)
         self.assertIn('max_bytes', text)
         self.assertIn('why=file', text)
-        self.assertIn('Do not write flash while USB is connected', text)
+        self.assertIn('Write the log in that case', text)
+        self.assertIn('USB power alone is not a USB host', text)
         self.assertIn('/flash/log.txt', text)
         self.assertIn('Do not write the live log on the iMac', text)
         self.assertIn('Save only new log lines and errors', text)
@@ -146,7 +148,7 @@ class BoardLogTest(unittest.TestCase):
         self.assertNotIn('/Users/', path)
         self.assertNotIn('Macintosh', path)
 
-    def test_usb_connected_skips_flash_writes(self):
+    def test_usb_host_skips_flash_writes(self):
         folder = tempfile.mkdtemp()
         path = os.path.join(folder, 'log.txt')
         board_log = BoardLog(
@@ -156,7 +158,55 @@ class BoardLogTest(unittest.TestCase):
         )
         self.assertFalse(board_log.write_file_sizes())
         self.assertFalse(board_log.maybe_write(61, 24, 21, 0, True, True))
+        self.assertFalse(board_log.write_error('sensor fail'))
         self.assertFalse(os.path.exists(path))
+
+    def test_usb_power_only_writes_the_log(self):
+        board_log = self.make_log()
+        self.assertTrue(board_log.write_file_sizes())
+        self.assertTrue(board_log.maybe_write(61, 24, 21, 0, True, True))
+        self.assertTrue(board_log.write_error('sensor fail'))
+        text = self.read_log(board_log)
+        self.assertIn('why=file', text)
+        self.assertIn('why=boot', text)
+        self.assertIn('why=error', text)
+        self.assertLessEqual(self.stored_size(board_log), config.log.max_bytes)
+
+    def test_usb_vbus_alone_is_not_a_host(self):
+        import types
+
+        class FakeVcp():
+            def __init__(self, connected):
+                self.connected = connected
+
+            def isconnected(self):
+                return self.connected
+
+        class FakePin():
+            board = types.SimpleNamespace(USB_VBUS='USB_VBUS')
+            IN = 0
+
+            def __init__(self, pin, mode):
+                self.pin = pin
+                self.mode = mode
+
+            def value(self):
+                return 1
+
+        fake_pyb = types.SimpleNamespace()
+        fake_pyb.USB_VCP = lambda: FakeVcp(False)
+        fake_pyb.Pin = FakePin
+        old = sys.modules.get('pyb')
+        sys.modules['pyb'] = fake_pyb
+        try:
+            self.assertFalse(usb_host_connected())
+            fake_pyb.USB_VCP = lambda: FakeVcp(True)
+            self.assertTrue(usb_host_connected())
+        finally:
+            if old is None:
+                sys.modules.pop('pyb', None)
+            else:
+                sys.modules['pyb'] = old
 
     def test_error_line_is_saved(self):
         board_log = self.make_log()

@@ -52,9 +52,11 @@ Working code is in `controller/`. After the lamp power-cycle test, `boot.py` was
 
 Current status:
 
+- Doaa confirmed production USB is only a power supply, together with the 220V supply. The log is written in that case.
+- USB power alone is not treated as a USB host. A computer using USB serial still skips log writes.
 - After the LED lamp test with USB disconnected, `boot.py` was 977 bytes and matched the repo. It was not `0xFF`.
 - `main.py` was truncated to 5120 bytes. The exact cause of that cut was not proven. It was restored.
-- The board writes `/flash/log.txt` on pyboard flash. The live test runs without the Mac. The live log is not stored on the iMac. The file is capped at 4096 bytes. It saves only new lines and errors, drops old lines, and compresses only when that saves space. This board firmware cannot compress. It logs set temperature, both sensors, target, and relay states when a value changes, or every 60 s.
+- The board writes `/flash/log.txt` on pyboard flash. The live log is not stored on the iMac. The file is capped at 4096 bytes. It saves only new lines and errors, drops old lines, and compresses only when that saves space. This board firmware cannot compress. It logs set temperature, both sensors, target, and relay states when a value changes, or every 60 s.
 - On start, the log also writes `boot.py` and `main.py` sizes. A file check matters then.
 - Measure free space with `python3 scripts/check_board_space.py LOG_PATH`.
 - Read the log with `python3 scripts/read_board_log.py`.
