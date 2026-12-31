@@ -8,7 +8,7 @@ This folder is the working code for the stove valve controller.
 
 - `tmp_set.py`: set-temperature code. Plus and minus pins were swapped after the live button test. Hold-to-repeat is included. The green display shows two set-temp digits, a blank third digit, and the mode on the right. The set temperature shows normally. HI or LO blinks only when a limit is hit.
 - `mode_switch.py`: 3-state mode hold. Middle keeps the latest stable mode. No latest mode yet: mode 1.
-- `valve_rule.py`: timed valve rule. At or below 55 closed. At or above the set temperature open. Between those, open in proportion. Clamp 0 to full travel.
+- `valve_rule.py`: timed valve rule. At or below 40 closed. At or above the set temperature open. Between those, open in proportion. Clamp 0 to full travel.
 - `max6675.py`: MAX6675 datasheet decode. Temperature bits, times 0.25. Open thermocouple (bit D2) is a fault. No old FACTOR/FIX correction.
 - `temp_sens.py`: live sensor reads use `max6675.py`. Display pins stay the same. No old FACTOR/FIX correction. If the sample thread stops, `get_temp` restarts it and reads in the main loop. Each read waits 250 ms after CS goes high, so the MAX6675 can finish a new conversion. The display shows the latest valid sample. It does not wait for a 30-sample average.
 - `config.py`: recovered values, plus `open_travel_time` and `close_travel_time`.
@@ -34,13 +34,13 @@ This folder is the working code for the stove valve controller.
 
 ## Set temperature
 
-- Stays between 55 and 99
+- Stays between 40 and 99
 - Plus increases. Minus decreases. Hold keeps changing the value
 - Saved in `set_temp.txt` and read on start
 - Empty file: start at 75 and blink 3 times
 - Show the set temperature normally
 - Above 99: blink HI 3 times, with 0.5 seconds between each blink, and return to 99
-- Below 55: blink LO 3 times, with 0.5 seconds between each blink, and return to 55
+- Below 40: blink LO 3 times, with 0.5 seconds between each blink, and return to 40
 - HI and LO blink only when a limit is hit
 - Green display: two set-temp digits, third digit off, rightmost digit `1` or `2` for the mode
 - Displays stay steady. They do not flash on each refresh

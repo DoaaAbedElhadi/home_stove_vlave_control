@@ -3,7 +3,7 @@
 # For this test only: lower limit 10, high limit 40.
 # Fake sensor reads come from sim_temp.txt. Real sensors stay the normal path.
 # The script changes the set point, watches serial relay lines, then
-# restores the production limits 55 and 99 and removes the fake file.
+# restores the production limits 40 and 99 and removes the fake file.
 # Copy uses scripts/copy_controller_to_pyboard.py.
 # Does not connect the valve to mains.
 
@@ -22,7 +22,7 @@ import copy_controller_to_pyboard as copy_script
 
 BOARD = os.environ.get('PYBOARD_VOLUME', '/Volumes/PYBOARD')
 PORT = os.environ.get('PYBOARD_SERIAL', '/dev/cu.usbmodem5375395B57312')
-# Bench limits for this test only. Production stays 55 and 99.
+# Bench limits for this test only. Production stays 40 and 99.
 BENCH_MIN = 10
 BENCH_MAX = 40
 # Fake reads and set points that cover the relay cases.
@@ -90,7 +90,7 @@ def patch_bench_limits(config_path):
     # Change only the set-temp limits on the board copy.
     text = read_text(config_path)
     text = text.replace("config.tmp_set['max'] = 99", "config.tmp_set['max'] = 40")
-    text = text.replace("config.tmp_set['min'] = 55", "config.tmp_set['min'] = 10")
+    text = text.replace("config.tmp_set['min'] = 40", "config.tmp_set['min'] = 10")
     text = text.replace("config.tmp_set['default'] = 75", "config.tmp_set['default'] = 25")
     if "config.tmp_set['min'] = 10" not in text:
         raise SystemExit('bench min 10 was not written')
@@ -218,7 +218,7 @@ def restore_production(backup_dir, board, saved_set_temp):
     leftover = [name for name in os.listdir(board) if name not in copy_script.KEEP]
     if leftover:
         raise SystemExit('unused files remain after restore: ' + ', '.join(sorted(leftover)))
-    print('restored production limits 55 and 99')
+    print('restored production limits 40 and 99')
     print('removed sim_temp.txt')
 
 
