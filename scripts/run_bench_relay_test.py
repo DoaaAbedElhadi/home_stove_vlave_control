@@ -51,6 +51,23 @@ def write_text(path, text):
         os.fsync(handle.fileno())
     finally:
         handle.close()
+    # macOS can add a 4 KB sidecar next to a USB write.
+    folder = os.path.dirname(path)
+    name = os.path.basename(path)
+    sidecar = os.path.join(folder, '._' + name)
+    if os.path.exists(sidecar):
+        os.remove(sidecar)
+
+
+def remove_sidecars(board):
+    if not os.path.isdir(board):
+        return
+    for name in os.listdir(board):
+        if name.startswith('._'):
+            try:
+                os.remove(os.path.join(board, name))
+            except OSError:
+                pass
 
 
 def read_text(path):
@@ -105,8 +122,9 @@ def serial_read(fd, wait_s):
     return buf.decode('utf-8', 'replace')
 
 
-def soft_reboot(fd):
+def soft_reboot(fd, log=None):
     # Running main.py often needs Ctrl-C, then Ctrl-D.
+    serial_read(fd, 0.4)
     serial_write(fd, b'\x03')
     time.sleep(0.3)
     serial_write(fd, b'\x03')
@@ -115,6 +133,10 @@ def soft_reboot(fd):
     time.sleep(0.4)
     serial_write(fd, b'\x04')
     time.sleep(1.0)
+    # Drop old loop lines. Wait until the new boot starts.
+    if log is None:
+        log = []
+    wait_for(fd, log, 15, lambda t: 'soft reboot' in t or 'Init display' in t)
 
 
 def pin_events(text):
@@ -175,6 +197,7 @@ def restore_production(backup_dir, board, saved_set_temp):
         os.remove(sim_path)
     if saved_set_temp is not None:
         write_text(os.path.join(board, 'set_temp.txt'), saved_set_temp)
+    remove_sidecars(board)
     leftover = [name for name in os.listdir(board) if name not in copy_script.KEEP]
     if leftover:
         raise SystemExit('unused files remain after restore: ' + ', '.join(sorted(leftover)))
@@ -234,9 +257,9 @@ def main():
     fd = open_serial()
     log = []
     try:
-        soft_reboot(fd)
-        # Start close uses close_travel_time 105 s, then both relays off.
-        started, start_text = wait_for(fd, log, 150, lambda t: 'NEW=>' in t or 'SIM:' in t)
+        soft_reboot(fd, log)
+        # Start close uses close_travel_time 105 s. Then the loop prints SIM:.
+        started, start_text = wait_for(fd, log, 150, lambda t: 'SIM:' in t)
         if not started:
             raise SystemExit('start close did not finish')
         results = run_cases(fd, BOARD, log)
@@ -250,6 +273,7 @@ def main():
     try:
         soft_reboot(fd)
         serial_read(fd, 3.0)
+        remove_sidecars(BOARD)
     finally:
         os.close(fd)
 

@@ -133,6 +133,13 @@ class BenchRelayTest(unittest.TestCase):
         self.assertIn('reload_from_file', source)
         self.assertIn('if self._sim_mode():', source)
 
+    def test_start_wait_uses_sim_line_after_reboot(self):
+        path = os.path.join(SCRIPTS, 'run_bench_relay_test.py')
+        source = open(path).read()
+        self.assertIn("lambda t: 'SIM:' in t", source)
+        self.assertIn('soft reboot', source)
+        self.assertNotIn("'NEW=>' in t or 'SIM:' in t", source)
+
 
 if __name__ == '__main__':
     unittest.main()
