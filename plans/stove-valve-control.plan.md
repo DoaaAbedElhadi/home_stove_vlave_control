@@ -1,6 +1,6 @@
 ---
 name: Stove valve control
-overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves for middle positions. Working code is in controller/. The valve acts from the set temperature and the lower limit 40. High limit stays 99. Close both relays on. Open one relay on and one off. After a middle step both relays off, then hold 3 seconds. Valve 0% keeps both relays on. Valve 100% opens for the remaining travel, then both relays off. Doaa corrected the end positions. Copy only the needed controller files. Remove unused pyboard files. Use the fixed copy script and the fixed test script. No temperature offset. Calibration still pending. Live valve install test is still pending.
+overview: Plan a new valve rule for the wood-stove floor heat. Keep timed valve moves for middle positions. Working code is in controller/. Lower limit is 40. High limit is 99. Live set temperature is 61. Doaa said 61 is OK. Freeze looks fixed. Displays follow temperature. Faster display shows the latest sample about every 0.25 s. Close and 0% both relays on. Open relay 1 on X12 on, relay 2 on X11 off. Hold and 100% after travel both off. Middle move waits the step time, then both off, then hold 3 s. Travel time 105 s. Step time for 1 degree = 105 / (set - low). Relay 1 / X12 goes to L1. Relay 2 / X11 goes to the switched control. N is connected directly. Bench relay cases with fake sensors passed. Calibration still open. Doaa is not fully sure about c_sens. No offset. Live system test is next. The board is ready for that live test.
 todos:
   - id: restore-boot
     content: boot.py is on the board. The reset already happened on 2026-12-30. New boot.py ran. main.py failed because tmp_set.py is missing. The valve did not start.
@@ -15,34 +15,51 @@ todos:
     content: Doaa identified the sensor boards as MAX6675K from her photo. Earlier photo labels that looked like MAX31865 were wrong or misread. Record MAX6675K.
     status: completed
   - id: check-sensor-cal
-    content: Check each sensor and its board on its own. Doaa named the other thermometer c_sens. Earlier sensor notes: other thermometers 21.6, 22.6, 23. Sensor 1 shows 26. Sensor 2 shows 25. Cold-water check: other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15. Later recorded reading: c_sens 13.8, sensor 1 17, sensor 2 16. Live readings after the freeze fix and the faster display change: displays followed c_sens up and down, from 16.2 to 63.5. Most gaps are about 1 to 3 degrees. Cold start was high (16.2 vs 20 and 19). Gap is not constant. These are recorded readings, not a calibration. Do not invent an offset. Calibration stays pending.
+    content: Calibration is still open. Doaa is not fully sure about c_sens. No offset was added. Earlier recorded readings stay a record only. Do not invent an offset.
     status: pending
   - id: fix-sensor-freeze
-    content: Sensor 1 and sensor 2 could freeze at the last value. Cause in code: get_temp returned the last stored average, and only the _read thread updated samples. If that thread stopped, main.py kept the last temperature. Fix: restart a stopped read thread, and read in the main loop when reads are stale. The fix is on the board. After reset, serial printed sensor 1 = 20 and sensor 2 = 18. A 30 s watch stayed at those values. Calibration stays pending.
+    content: Freeze looks fixed. Displays follow temperature. Faster display shows the latest sample about every 0.25 s. Calibration stays open.
     status: completed
   - id: test-valve-travel
-    content: Doaa said 105 seconds was her real measurement. Config has open_travel_time and close_travel_time, both 105. A later live check can still update those two config values. Datasheet times and label times stay stated times.
+    content: Travel time is 105 s. Step time for 1 degree = 105 / (set - low). Live set 61 and low 40 give 5 seconds per degree. A later live check can still update the two travel times.
     status: completed
   - id: set-temps
-    content: Doaa set the lower limit to 40. High limit stays 99. Set temperature stays between 40 and 99. Display and mode fix is on the board. main.py is running. Doaa still needs to confirm displays stay steady, HI/LO order, and middle switch holds last mode.
+    content: Lower limit is 40. High limit is 99. Live set temperature is 61. Doaa said 61 is OK. Set temperature stays between 40 and 99.
     status: completed
   - id: write-rule
-    content: Timed valve rule now uses the set temperature and the lower limit 40. At or below 40 closed. At or above the set temperature open. Between those, open in proportion. Live valve install test is still pending.
+    content: Timed valve rule uses the set temperature and the lower limit 40. Bench relay cases with fake sensors passed. Live system test is next.
     status: in_progress
   - id: endless-end-moves
-    content: Valve 0% keeps both relays on. Valve 100% opens for the remaining travel, then both relays off. Middle positions use timed steps, then both relays off, then a 3 second hold. Live valve install test is still pending.
+    content: Close and 0% both relays on. Open relay 1 on X12 on, relay 2 on X11 off. Hold and 100% after travel both off. Middle move waits the step time, then both off, then hold 3 s. Bench relay cases passed. Live system test is next.
     status: in_progress
   - id: pin-map
-    content: Record the pin and wiring map from the recovered code and from Doaa.
+    content: Relay 1 is X12 and goes to L1. Relay 2 is X11 and goes to the switched control. N is connected directly. Doaa confirmed relay 1 on and relay 2 off when only X12 was on.
     status: completed
   - id: max6675-decode
     content: MAX6675 decode module is written and connected in controller/temp_sens.py. Recovered temp_sens.py is unchanged.
     status: completed
+  - id: bench-relay
+    content: Bench relay cases with fake sensors passed. Close, middle open, full open, middle close, and close again.
+    status: completed
+  - id: live-system-test
+    content: Live system test is next. Doaa will take the board to the heating system. The board is ready for that live test.
+    status: pending
 ---
 
 # Stove valve control
 
-Working code is in `controller/`. This step sets the lower limit to 40. High limit stays 99. Copy only the controller modules. Keep `boot.py` and `set_temp.txt`. Remove unused files. Use `python3 scripts/copy_controller_to_pyboard.py BACKUP_DIR` for the copy. Use `python3 scripts/run_unit_tests.py` for tests. Use `python3 scripts/check_board_limits.py LOG_PATH` to confirm the board. Valve 0% means both relays on. Valve 100% means both relays off. Lower limit is 40. High limit is 99. Travel stays 105 s. No temperature offset.
+Working code is in `controller/`. This step records the current status. It does not change controller code. Nothing is written to the pyboard.
+
+Current status:
+
+- Lower limit is 40. High limit is 99. Live set temperature is 61. Doaa said 61 is OK.
+- Freeze looks fixed. Displays follow temperature. Faster display shows the latest sample about every 0.25 s.
+- Calibration is still open. Doaa is not fully sure about `c_sens`. No offset was added.
+- Close and 0%: both relays on. Open: relay 1 on `X12` on, relay 2 on `X11` off. Hold, and 100% after travel: both off. Middle move waits the step time, then both off, then hold 3 s.
+- Travel time is 105 s. Step time for 1 degree = `105 / (set - low)`.
+- Relay 1 / `X12` goes to L1. Relay 2 / `X11` goes to the switched control. N is connected directly. Doaa confirmed relay 1 on and relay 2 off when only `X12` was on.
+- Bench relay cases with fake sensors passed.
+- Live system test is next. Doaa will take the board to the heating system. The board is ready for that live test.
 
 ## Plan rules
 
@@ -58,10 +75,10 @@ Working code is in `controller/`. This step sets the lower limit to 40. High lim
 - In two-sensor mode, the valve follows both sensors. There is a delta between them. The delta is not constant. Do not invent a delta number.
 - Doaa agreed to this two-sensor order. When the valve is open and water is moving, use sensor 1 as the main heat reading. When the valve is closed, if sensor 2 reaches the set temperature, open the valve. If sensor 1 jumps high while the valve is closed, do not treat that alone as proof the water is that hot.
 - X8 and Y8 are not used. Sensor reads use chip select, clock, and data in only.
-- Sensor zero stays pending. That test was not run. Calibration stays pending. Doaa named the other thermometer `c_sens`. Cold-water readings are recorded. The later reading `c_sens` 13.8, sensor 1 17, sensor 2 16 is also recorded. Live readings after the freeze fix and the faster display change are recorded. Displays followed `c_sens` up and down. Gap is not constant. They are not a calibration fix.
+- Sensor zero stays pending. That test was not run. Calibration stays open. Doaa is not fully sure about `c_sens`. No offset was added. Doaa named the other thermometer `c_sens`. Cold-water readings are recorded. The later reading `c_sens` 13.8, sensor 1 17, sensor 2 16 is also recorded. Live readings after the freeze fix and the faster display change are recorded. Displays followed `c_sens` up and down. Freeze looks fixed. Faster display shows the latest sample about every 0.25 s. Gap is not constant. They are not a calibration fix.
 - The button test is partly done. Doaa found issues. The swap and hold-to-repeat were written. The plan has no later button retest result. Board retest is still pending.
-- The timed valve rule is written in `controller/valve_rule.py`. It now uses the set temperature and the lower limit 40. Live valve install test is still pending.
-- Display and mode fix is on the board. `main.py` is running. Doaa still needs to confirm displays stay steady, HI/LO order, and middle switch holds last mode.
+- The timed valve rule is written in `controller/valve_rule.py`. It now uses the set temperature and the lower limit 40. Bench relay cases with fake sensors passed. Live system test is next. The board is ready for that live test.
+- Display and mode fix is on the board. `main.py` is running. Freeze looks fixed. Displays follow temperature. Doaa still needs to confirm displays stay steady, HI/LO order, and middle switch holds last mode.
 - Doaa said LO was not seen blinking. Working code now blinks HI and LO 3 times, with 0.5 seconds between each blink, then returns to 99 or 40.
 - The green set-temp display shows two digits for 40 to 99. The third digit stays off. The rightmost digit shows 1 for one sensor and 2 for two sensors. Sensor displays still show temperatures.
 - Doaa corrected the end positions. Valve 0% means both relays on. Valve 100% means both relays off. Working `controller/faucet.py` keeps both relays on at 0%. At 100% it opens for the remaining travel, then both relays off. Middle positions use timed steps, then both relays off, then a 3 second hold.
@@ -191,6 +208,8 @@ Doaa asked what SPI is used for.
 
 - `fau` in the code means the valve.
 - Relay 1 pin: `X12`. Relay 2 pin: `X11`.
+- Relay 1 / `X12` goes to L1. Relay 2 / `X11` goes to the switched control. N is connected directly.
+- Doaa confirmed relay 1 on and relay 2 off when only `X12` was on.
 - Both relays are active-low. On means the pin is 0. Off means the pin is 1.
 - Doaa said 105 seconds was her real measurement. Working config has `open_travel_time` 105 and `close_travel_time` 105. Open uses `open_travel_time`. Close uses `close_travel_time`. A later live check can still update those two config values.
 - Old recovered code used one 105 second time for open and close.
@@ -203,6 +222,7 @@ Doaa asked what SPI is used for.
 - Valve 0%: both relays on. Valve 100%: both relays off.
 - The close end drive does not sleep, so temperature reads continue.
 - Live serial about 10:00 IST: sensor 1 52, sensor 2 51, target 0, both close relays on.
+- Bench relay cases with fake sensors passed. Live system test is next.
 
 ### Valve label, from Doaa's notes
 
@@ -278,7 +298,7 @@ Doaa thinks the sensors may need calibration. That is a thought to check. It is 
 - After an earlier board copy, `main.py` ran. Sensor 1 read 25. Sensor 2 read 24. Valve target 0. Those board readings are also a record only. They are not a calibration.
 - Cold-water check, 2026-12-31: Doaa put both sensors and another thermometer in cold water. The other thermometer showed 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15. This is a recorded reading, not a calibration fix. No offset was added.
 - Later recorded reading, 2026-12-31: `c_sens` 13.8, sensor 1 17, sensor 2 16. Close relays stayed on. This is a recorded reading only. No calibration fix. No offset was added.
-- Live readings after the freeze fix and the faster display change, 2026-12-31: `c` is `c_sens`. `1` is sensor 1 display. `2` is sensor 2 display. c=16.2 1=20 2=19; c=32 1=32 2=32; c=37.1 1=38 2=37; c=39.4 1=41 2=40; c=40.9 1=44 2=42; c=44.5 1=45 2=44; c=40.9 1=42 2=42; c=54.3 1=54 2=55; c=58.2 1=58 2=58; c=56.8 1=56 2=56; c=56.2 1=55 2=54; c=55.5 1=54 2=53; c=56.8 1=58 2=58; c=50.4 1=51 2=51; c=59.6 1=60 2=60; c=61.9 1=64 2=64; c=63.5 1=66 2=65. Displays follow `c_sens` up and down. Freeze looks fixed. Faster display is in use. Most gaps are about 1 to 3 degrees. Cold start was high (16.2 vs 20 and 19). Gap is not constant, so calibration stays open. This is a recorded reading only. No calibration fix. No offset was added. Calibration stays pending.
+- Live readings after the freeze fix and the faster display change, 2026-12-31: `c` is `c_sens`. `1` is sensor 1 display. `2` is sensor 2 display. c=16.2 1=20 2=19; c=32 1=32 2=32; c=37.1 1=38 2=37; c=39.4 1=41 2=40; c=40.9 1=44 2=42; c=44.5 1=45 2=44; c=40.9 1=42 2=42; c=54.3 1=54 2=55; c=58.2 1=58 2=58; c=56.8 1=56 2=56; c=56.2 1=55 2=54; c=55.5 1=54 2=53; c=56.8 1=58 2=58; c=50.4 1=51 2=51; c=59.6 1=60 2=60; c=61.9 1=64 2=64; c=63.5 1=66 2=65. Displays follow `c_sens` up and down. Freeze looks fixed. Faster display shows the latest sample about every 0.25 s. Most gaps are about 1 to 3 degrees. Cold start was high (16.2 vs 20 and 19). Gap is not constant, so calibration stays open. Doaa is not fully sure about `c_sens`. This is a recorded reading only. No calibration fix. No offset was added. Calibration stays pending.
 
 ## Set temperature and limits
 
@@ -288,6 +308,7 @@ Doaa answered these set-temp rules.
 - The lower limit is 40. Doaa asked to set it to 40.
 - The high limit stays 99. Doaa confirmed that number.
 - The set temperature is between the lower limit and the high limit. That means between 40 and 99.
+- Live set temperature is 61. Doaa said 61 is OK.
 - The plus and minus buttons set the set temperature.
 - Save the last set temperature in `set_temp.txt`. Read that file on start.
 - Doaa named the save file `set_temp.txt`.
@@ -324,7 +345,7 @@ Example of the proportion, with names only:
 
 Then turn that part into a timed valve position. Doaa said 105 seconds was her real measurement. Working config uses `open_travel_time` 105 and `close_travel_time` 105. A later live check can still update those two config values.
 
-The timed valve rule is written in `controller/valve_rule.py`. At or below 40: closed, position 0. At or above the set temperature: open, full travel. Between 40 and the set temperature: open in proportion. The target is clamped between 0 and full travel. Room temp 25 stays at 0. Start still closes for `close_travel_time`. Live valve install test is still pending.
+The timed valve rule is written in `controller/valve_rule.py`. At or below 40: closed, position 0. At or above the set temperature: open, full travel. Between 40 and the set temperature: open in proportion. The target is clamped between 0 and full travel. Room temp 25 stays at 0. Start still closes for `close_travel_time`. Step time for 1 degree = `105 / (set_temp - 40)`. Live set 61 gives `105 / 21 = 5` seconds per degree. Bench relay cases with fake sensors passed. Live system test is next.
 
 Doaa corrected the end positions. Valve 0% means both relays on. Valve 100% means both relays off. Working `controller/faucet.py` keeps both relays on at target 0. At target full travel it opens for the remaining travel, then both relays off. Middle positions use timed steps, then both relays off, then a 3 second hold. Unit tests: 120 passed on commit `c4a1a472a330105c2cf294fd78b1feb4bdd7ca14`.
 
@@ -357,13 +378,15 @@ Do this before any new code can run:
 2. Partly done. `tmp_set.py` is written. Button swap and hold-to-repeat were written. First board test found plus and minus swapped, and hold did not repeat. The plan has no later button retest result. Board retest of buttons is still pending.
 3. Check the sensor 0 reading. After install, sensors read 0. After uninstall, they worked again. That is a risk to check. The cause is not known from the files. This test was not run.
 4. Done. Doaa identified the sensor boards as `MAX6675K` from her photo. Earlier photo labels that looked like `MAX31865` were wrong or misread. Record `MAX6675K`.
-5. Check each sensor and its board on its own. Sensor 2 and the spare K type 200 mm probe can be tested offline. Sensor 1 is installed and cannot be brought to the bench. A calibration of sensor 2 or the spare probe does not prove the same calibration for sensor 1. Do not invent a calibration method as fact. Doaa named the other thermometer `c_sens`. Earlier sensor notes: other thermometers 21.6, 22.6, 23. Sensor 1 shows 26. Sensor 2 shows 25. Cold-water check: other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15. Later recorded reading: `c_sens` 13.8, sensor 1 17, sensor 2 16. Live readings after the freeze fix and the faster display change: displays followed `c_sens` up and down, from 16.2 to 63.5. Most gaps are about 1 to 3 degrees. Cold start was high (16.2 vs 20 and 19). Gap is not constant. Record only. Do not invent an offset. Calibration stays pending.
+5. Check each sensor and its board on its own. Sensor 2 and the spare K type 200 mm probe can be tested offline. Sensor 1 is installed and cannot be brought to the bench. A calibration of sensor 2 or the spare probe does not prove the same calibration for sensor 1. Do not invent a calibration method as fact. Doaa named the other thermometer `c_sens`. Earlier sensor notes: other thermometers 21.6, 22.6, 23. Sensor 1 shows 26. Sensor 2 shows 25. Cold-water check: other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15. Later recorded reading: `c_sens` 13.8, sensor 1 17, sensor 2 16. Live readings after the freeze fix and the faster display change: displays followed `c_sens` up and down, from 16.2 to 63.5. Freeze looks fixed. Faster display shows the latest sample about every 0.25 s. Most gaps are about 1 to 3 degrees. Cold start was high (16.2 vs 20 and 19). Gap is not constant. Record only. Do not invent an offset. Calibration stays open. Doaa is not fully sure about `c_sens`.
 6. Done as Doaa's measurement. Doaa said 105 seconds was her real measurement. Config has `open_travel_time` and `close_travel_time`, both 105. A later live check can still update those two config values. Do not treat a datasheet time or a label time as Doaa's measurement.
 7. Done. MAX6675 decode module is written and connected in `controller/temp_sens.py`. Recovered `temp_sens.py` is unchanged.
-8. Done in `controller/`: the timed valve rule is written. Unit tests passed. `main.py` ran and valve target was 0. Close relays stayed on. Live valve install test is still pending. Live log NEW around `-119` is clamped in the new rule.
+8. Done in `controller/`: the timed valve rule is written. Unit tests passed. `main.py` ran and valve target was 0. Close relays stayed on. Bench relay cases with fake sensors passed. Live system test is next. Live log NEW around `-119` is clamped in the new rule.
 9. Display and mode fix is on the board. `main.py` is running. Later recorded reading: sensor 1 17, sensor 2 16. Valve target 0. Doaa still needs to confirm displays stay steady, HI/LO order, and middle switch holds last mode.
 10. Done in `controller/`: valve 0% keeps both relays on. Valve 100% opens for the remaining travel, then both relays off. The main loop still reads temperature. Middle positions still use timed steps. Unit tests passed. Close relays stayed on.
 11. Copy script keeps the pyboard clean. It copies only the controller modules. It keeps `boot.py` and `set_temp.txt`. It removes unused files before the copy. After each write it removes sidecar files. Unit tests: 124 passed on commit `e7fb30efe268149d65aaedf4b4de572da31f6c08`.
+12. Done. Lower limit is 40. High limit stays 99. Live set temperature is 61. Doaa said 61 is OK.
+13. Done. Bench relay cases with fake sensors passed. Live system test is next. Doaa will take the board to the heating system. The board is ready for that live test.
 
 What to check for the 0 reading:
 
@@ -389,7 +412,7 @@ Do not write a cause as fact until those checks are done.
 - MAX6675 decode: module is written and connected in `controller/temp_sens.py`. Recovered file unchanged.
 - Low setting: Doaa said the low setting is the lower limit. Doaa set the lower limit to 40.
 - High limit: Doaa confirmed the high limit stays 99.
-- Set temperature: it stays between 40 and 99. The plus and minus buttons set it. The set temperature stays, as in her earlier answer. The new rule does not use only the low and high settings.
+- Set temperature: it stays between 40 and 99. The plus and minus buttons set it. Live set temperature is 61. Doaa said 61 is OK. The set temperature stays, as in her earlier answer. The new rule does not use only the low and high settings.
 - Last set point: save it in a file and read it on start.
 - Save file name: Doaa named `set_temp.txt`. The last set temperature is saved in `set_temp.txt` and read on start. Old `last_tmp.txt` is not the new file name.
 - Empty set-point file: initial set temp is 75, and blink 3 times.
@@ -404,7 +427,7 @@ Do not write a cause as fact until those checks are done.
 - Other thermometer name: Doaa named the other thermometer `c_sens`.
 - Cold-water check: both sensors and another thermometer in cold water. Other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15. Recorded reading, not a calibration fix. Do not invent an offset. Calibration stays pending.
 - Later recorded reading: `c_sens` 13.8, sensor 1 17, sensor 2 16. Close relays stayed on. Recorded reading only. No calibration fix. Calibration stays pending.
-- Live readings after the freeze fix and the faster display change: displays followed `c_sens` up and down, from 16.2 to 63.5. Freeze looks fixed. Faster display is in use. Most gaps are about 1 to 3 degrees. Cold start was high (16.2 vs 20 and 19). Gap is not constant. Recorded reading only. No calibration fix. Do not add an offset. Calibration stays pending.
+- Live readings after the freeze fix and the faster display change: displays followed `c_sens` up and down, from 16.2 to 63.5. Freeze looks fixed. Faster display shows the latest sample about every 0.25 s. Most gaps are about 1 to 3 degrees. Cold start was high (16.2 vs 20 and 19). Gap is not constant. Recorded reading only. No calibration fix. Do not add an offset. Calibration stays pending. Doaa is not fully sure about `c_sens`.
 - After an earlier board copy: `main.py` is running. Sensor 1 read 25. Sensor 2 read 24. Valve target 0.
 - User setpoint: the old user setpoint stays. The new rule does not use only the low and high settings.
 - Two-sensor mode: the valve follows both sensors. There is a delta between them. The delta is not constant. Do not invent a delta number.
@@ -416,21 +439,24 @@ Do not write a cause as fact until those checks are done.
 - SPI: SPI is for the sensor boards. Displays use TM1637 clock and data, not SPI.
 - SPI wire check: Doaa answered. Sensor 1: chip select `X5`, SO `X7`, SCK `X6`. Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`. SO and SCK match the default SPI data-in and clock pins.
 - Unused SPI data-out pins: `X8` and `Y8` are not used. Sensor reads use chip select, clock, and data in only.
-- Timed valve rule: written in `controller/valve_rule.py`. Valve target was 0. Close relays stayed on. Live valve install test is still pending.
+- Timed valve rule: written in `controller/valve_rule.py`. Valve target was 0. Close relays stayed on. Bench relay cases with fake sensors passed. Live system test is next.
 - Valve ends: Doaa corrected this. Valve 0% means both relays on. Valve 100% means both relays off. Working code does that.
 - Relay hold: close both on, open one on and one off, hold both off. After a middle step, hold 3 seconds.
 - Valve target: uses the set temperature and the lower limit 40. High limit 99 still caps the set.
+- Relay wiring: relay 1 / `X12` goes to L1. Relay 2 / `X11` goes to the switched control. N is connected directly. Doaa confirmed relay 1 on and relay 2 off when only `X12` was on.
+- Bench relay: cases with fake sensors passed.
+- Board ready: the board is ready for the live system test. Doaa will take it to the heating system.
 
 ### Still open
 
 - Why did sensors read 0 after install? That check was not run. Do not treat a cause as known.
-- Do the sensors need calibration? Doaa thinks they may. This stays an open check. Doaa named the other thermometer `c_sens`. Earlier sensor notes: other thermometers 21.6, 22.6, 23; sensor 1 shows 26; sensor 2 shows 25. Cold-water check: other thermometer 12; after a long time, sensor 1 showed 16 and sensor 2 showed 15. Later recorded reading: `c_sens` 13.8, sensor 1 17, sensor 2 16. Live readings after the freeze fix and the faster display change: displays followed `c_sens` up and down, from 16.2 to 63.5. Most gaps are about 1 to 3 degrees. Cold start was high (16.2 vs 20 and 19). Gap is not constant. Do not invent a calibration method or an offset as fact. Calibration stays pending.
+- Do the sensors need calibration? Calibration is still open. Doaa is not fully sure about `c_sens`. Doaa named the other thermometer `c_sens`. Earlier sensor notes: other thermometers 21.6, 22.6, 23; sensor 1 shows 26; sensor 2 shows 25. Cold-water check: other thermometer 12; after a long time, sensor 1 showed 16 and sensor 2 showed 15. Later recorded reading: `c_sens` 13.8, sensor 1 17, sensor 2 16. Live readings after the freeze fix and the faster display change: displays followed `c_sens` up and down, from 16.2 to 63.5. Most gaps are about 1 to 3 degrees. Cold start was high (16.2 vs 20 and 19). Gap is not constant. Do not invent a calibration method or an offset as fact. No offset was added. Calibration stays pending.
 - Do plus increase, minus decrease, and hold-to-repeat work on the board? Button swap and hold-to-repeat were written. The plan has no later button retest result. Board retest of buttons is still pending.
-- Does the live valve install test keep the target between 0 and full travel? The new timed valve rule is in the code. Valve target was 0. Close relays stayed on. Live valve install test is still pending.
+- Does the live system test keep the target between 0 and full travel? Bench relay cases with fake sensors passed. Live system test is next. Doaa will take the board to the heating system. The board is ready for that live test.
 - Do HI and LO blink 3 times with 0.5 seconds between blinks, and does LO show? Display and mode fix is on the board. Doaa still needs to confirm HI/LO order.
 - Does the set temperature show normally, with HI or LO only when a limit is hit, then a return to the set temperature? Display and mode fix is on the board. Doaa still needs to confirm HI/LO order.
 - Do all 3 displays stay steady, with no short blink on each refresh? Display and mode fix is on the board. `main.py` is running. Doaa still needs to confirm displays stay steady.
 - Does the 3-state mode switch keep the latest stable mode in the middle position? Display and mode fix is on the board. Doaa still needs to confirm middle switch holds last mode.
 - Does the green display show two set-temp digits, a blank third digit, and mode 1 or 2 on the right? Sensor displays should still show temperatures.
 - A later live check can still update `open_travel_time` and `close_travel_time`.
-- Close relays stayed on at target 0. At 100%, does the valve hold with both relays off after the open travel? Working code does that. Live valve install test is still pending.
+- Close relays stayed on at target 0. At 100%, does the valve hold with both relays off after the open travel? Working code does that. Bench relay cases passed. Live system test is next.

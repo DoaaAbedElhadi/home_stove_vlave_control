@@ -34,4 +34,8 @@ The live board lower limit is 40. The high limit is 99.
 
 The set temperature stays between 40 and 99.
 
-Low 40 is now the live board lower limit. The example with low 40 and set 55 is the live formula.
+Live set temperature is 61. Doaa said 61 is OK.
+
+Low 40 and set 61 gives `105 / 21 = 5` seconds per degree.
+
+Step time for 1 degree = `105 / (set - low)`.

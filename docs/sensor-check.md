@@ -219,12 +219,20 @@ Live readings after the freeze fix and the faster display change, 2026-12-31. `c
 - c=63.5 1=66 2=65
 
 - Displays follow `c_sens` up and down.
-- Freeze looks fixed.
-- Faster display is in use.
+- Freeze looks fixed. Displays follow temperature.
+- Faster display shows the latest sample about every 0.25 s.
 - Most gaps are about 1 to 3 degrees.
 - Cold start was high (16.2 vs 20 and 19).
 - Gap is not constant, so calibration stays open.
 - This is a recorded reading only. It is not a calibration fix.
+- No offset was added.
+
+Current status, 2026-12-31:
+
+- Freeze looks fixed. Displays follow temperature.
+- Faster display shows the latest sample about every 0.25 s.
+- Calibration is still open.
+- Doaa is not fully sure about `c_sens`.
 - No offset was added.
 
 Do not invent a calibration method or an offset from these numbers. Calibration stays pending.

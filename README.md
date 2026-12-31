@@ -4,6 +4,8 @@ Recovered pyboard code and working controller code for the stove 3-way valve.
 
 Start with `HANDOFF.md`. Sensor decode and the calibration note are in `docs/sensor-check.md`. The valve step time formula is in `docs/valve-step-time.md`.
 
+Current status: lower limit 40, high limit 99, live set 61. Freeze looks fixed. Bench relay cases passed. Calibration is still open. Live system test is next.
+
 - Working code: `controller/`
 - Timed valve rule: `controller/valve_rule.py`
 - New MAX6675 decode: `controller/max6675.py`
