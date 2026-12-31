@@ -198,6 +198,35 @@ Later recorded reading, 2026-12-31:
 - This is a recorded reading only. It is not a calibration fix.
 - No offset was added.
 
+Live readings after the freeze fix and the faster display change, 2026-12-31. `c` is `c_sens`. `1` is sensor 1 display. `2` is sensor 2 display.
+
+- c=16.2 1=20 2=19
+- c=32 1=32 2=32
+- c=37.1 1=38 2=37
+- c=39.4 1=41 2=40
+- c=40.9 1=44 2=42
+- c=44.5 1=45 2=44
+- c=40.9 1=42 2=42
+- c=54.3 1=54 2=55
+- c=58.2 1=58 2=58
+- c=56.8 1=56 2=56
+- c=56.2 1=55 2=54
+- c=55.5 1=54 2=53
+- c=56.8 1=58 2=58
+- c=50.4 1=51 2=51
+- c=59.6 1=60 2=60
+- c=61.9 1=64 2=64
+- c=63.5 1=66 2=65
+
+- Displays follow `c_sens` up and down.
+- Freeze looks fixed.
+- Faster display is in use.
+- Most gaps are about 1 to 3 degrees.
+- Cold start was high (16.2 vs 20 and 19).
+- Gap is not constant, so calibration stays open.
+- This is a recorded reading only. It is not a calibration fix.
+- No offset was added.
+
 Do not invent a calibration method or an offset from these numbers. Calibration stays pending.
 
 ## Pins, for a later test
