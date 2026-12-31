@@ -229,15 +229,24 @@ def saw_case(text, case):
     )
 
 
+def hold_after_drive(text):
+    # Both relays off must come after the last drive-on line.
+    last_on = text.rfind('activate, set to 0')
+    if last_on < 0:
+        return False
+    after = text[last_on:]
+    return after.count('deactivate, set to 1') >= 2
+
+
 def case_done(text, case):
     # Keep one serial buffer for the case. Drive lines can arrive with SIM/SET.
     if not saw_case(text, case):
         return False
     if case['expect'] == 'close':
-        return saw_close(text)
+        return '[MAIN]:NEW=>0' in text and saw_close(text)
     if case['expect'] == 'full':
-        return saw_open(text) and saw_hold(text)
-    return (saw_open(text) or saw_close(text)) and saw_hold(text)
+        return '[MAIN]:NEW=>105' in text and saw_open(text) and hold_after_drive(text)
+    return '[MAIN]:NEW=>52.5' in text and (saw_open(text) or saw_close(text)) and hold_after_drive(text)
 
 
 def run_cases(fd, log):
