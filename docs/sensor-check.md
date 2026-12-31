@@ -156,7 +156,7 @@ Project check, not a datasheet method:
 
 1. Keep the controller off the heating system.
 2. Use room temperature, or cold or hot water that Doaa brings.
-3. Put the probe tip and another thermometer in the same water, or both in room air.
+3. Put the probe tip and the other thermometer in the same water, or both in room air. Doaa named the other thermometer `c_sens`.
 4. Wait until both readings settle.
 5. Write both numbers, the time, and which probe and which board were used.
 6. Check each sensor and its board on its own.
@@ -171,7 +171,7 @@ A check of sensor 2, or of the spare probe, does not prove the same result for s
 
 Do not copy old `FACTOR_1` / `FIX_1` / `FACTOR_2` / `FIX_2` onto a new decode. Those numbers belong to the recovered math.
 
-This step did not run a full calibration. Doaa later tested the board and recorded these readings. They are a record only. They are not a calibration, and they are not a calibration fix.
+This step did not run a full calibration. Doaa named the other thermometer `c_sens`. Later readings were recorded. They are a record only. They are not a calibration, and they are not a calibration fix.
 
 Earlier board readings:
 
@@ -186,6 +186,16 @@ Cold-water check, 2026-12-31:
 - After a long time, sensor 1 showed 16.
 - After a long time, sensor 2 showed 15.
 - This is a recorded reading. It is not a calibration fix.
+- No offset was added.
+
+Later recorded reading, 2026-12-31:
+
+- Doaa named the other thermometer `c_sens`.
+- `c_sens` showed 13.8.
+- Sensor 1 showed 17.
+- Sensor 2 showed 16.
+- Close relays stayed on.
+- This is a recorded reading only. It is not a calibration fix.
 - No offset was added.
 
 Do not invent a calibration method or an offset from these numbers. Calibration stays pending.
@@ -204,6 +214,6 @@ When a later session can run a sensor read:
 
 1. Keep the controller off the heating system.
 2. Read one sensor at a time.
-3. Compare with another thermometer, as above.
+3. Compare with the other thermometer, `c_sens`, as above.
 4. Record the raw SPI bytes if a later tool can print them. The recovered display value is after the old decode and the old factors.
 5. Do not treat this note as a finished calibration.

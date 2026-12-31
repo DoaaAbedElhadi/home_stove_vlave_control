@@ -6,11 +6,11 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
-Doaa ran a cold-water check. Both sensors and another thermometer were in cold water. The other thermometer showed 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15.
+Doaa named the other thermometer `c_sens`. Close relays stayed on. Recorded reading: `c_sens` 13.8, sensor 1 17, sensor 2 16.
 
-This step records those numbers. It does not add a calibration fix. It does not invent an offset. Nothing was written to the pyboard. The valve was not run. Working code in `controller/` was not changed.
+This step records those facts. It does not add a calibration fix. It does not invent an offset. Nothing was written to the pyboard. The valve was not run. Working code in `controller/` was not changed.
 
-Earlier board issues still stand. Those earlier fixes are also not on the board yet: plus and minus swap, hold-to-repeat, both sensor start values, the timed valve clamp, the green mode digit, steady displays, HI/LO order, the 3-state mode hold, and endless close or open at 0% or 100%.
+Earlier readings stay as earlier records. Cold-water check: other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15. Earlier board copy: sensor 1 read 25, sensor 2 read 24, valve target 0.
 
 ## Display colors and pins
 
@@ -74,6 +74,8 @@ Displays should stay steady. They should not flash on each refresh.
 
 These numbers are a record. They are not a calibration.
 
+Doaa named the other thermometer `c_sens`.
+
 Earlier board readings:
 
 - Other thermometers: 21.6, 22.6, 23
@@ -87,7 +89,14 @@ Cold-water check, 2026-12-31:
 - After a long time, sensor 1: 16
 - After a long time, sensor 2: 15
 
-This is a recorded reading, not a calibration fix. Do not invent an offset from these numbers. Calibration stays pending. See `docs/sensor-check.md`.
+Later recorded reading, 2026-12-31:
+
+- `c_sens`: 13.8
+- Sensor 1: 17
+- Sensor 2: 16
+- Close relays stayed on
+
+This is a recorded reading only. It is not a calibration fix. Do not invent an offset from these numbers. Calibration stays pending. See `docs/sensor-check.md`.
 
 ## Working code folder
 
@@ -196,7 +205,8 @@ When a later session is allowed to copy files to the board:
 14. If the target becomes 100%, the open drive should stay on until the target changes. Temperature reads should continue.
 15. A middle target should stop the end drive and use a timed step.
 16. Use room temperature, or cold or hot water that Doaa brings.
-17. Check the water temperature with another thermometer.
+17. Check the water temperature with the other thermometer. Doaa named that thermometer `c_sens`.
 18. Earlier readings: other thermometers 21.6, 22.6, 23. Sensor 1 showed 26. Sensor 2 showed 25. Do not treat that as a calibration.
 19. Cold-water check: other thermometer 12. After a long time, sensor 1 showed 16 and sensor 2 showed 15. Record only. Do not invent an offset.
-20. Do not treat this as a working release until Doaa checks the new board copy.
+20. Later recorded reading: `c_sens` 13.8, sensor 1 17, sensor 2 16. Close relays stayed on. Record only. Do not invent an offset.
+21. Do not treat this as a working release until Doaa checks the new board copy.
