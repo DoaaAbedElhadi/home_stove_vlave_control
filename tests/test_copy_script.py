@@ -79,4 +79,5 @@ class CopyScriptTest(unittest.TestCase):
         text = open(path).read()
         self.assertIn('Copy only the working controller modules.', text)
         self.assertIn('Remove unused files', text)
+        self.assertIn('Remove unused files before the copy', text)
         self.assertIn('Does not copy README.md or __pycache__.', text)

@@ -3,6 +3,8 @@
 # Copy only the working controller modules.
 # Keep boot.py and set_temp.txt.
 # Remove unused files so the small pyboard flash stays clean.
+# Remove unused files before the copy, so the small flash has room.
+# After each write, remove macOS sidecar files. Those files are 4 KB each.
 # Does not format the board. Does not copy recovered-pyboard/.
 # Does not copy README.md or __pycache__.
 
@@ -91,6 +93,19 @@ def remove_unused(board=None):
     return removed
 
 
+def write_file(src, dst):
+    data = open(src, 'rb').read()
+    if os.path.exists(dst):
+        os.remove(dst)
+    handle = open(dst, 'wb')
+    try:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+    finally:
+        handle.close()
+
+
 def copy_controller(board=None):
     # Write bytes only. Do not copy macOS xattrs. Those become 4 KB
     # sidecar files and can fill the small pyboard flash.
@@ -100,14 +115,13 @@ def copy_controller(board=None):
     for name in FILES:
         src = os.path.join(CONTROLLER, name)
         dst = os.path.join(board, name)
-        data = open(src, 'rb').read()
-        if os.path.exists(dst):
-            os.remove(dst)
-        handle = open(dst, 'wb')
-        handle.write(data)
-        handle.flush()
-        os.fsync(handle.fileno())
-        handle.close()
+        try:
+            write_file(src, dst)
+        except OSError:
+            # Free sidecar space, then try this file again.
+            remove_unused(board)
+            write_file(src, dst)
+        remove_unused(board)
         if sha256(src) != sha256(dst):
             raise SystemExit('copy hash mismatch: ' + name)
         print('copied {} {}'.format(name, sha256(src)))
@@ -133,6 +147,8 @@ def copy_to_board(backup_dir, board=None):
         board = BOARD
     copied = backup(backup_dir, board)
     print('backed up {} files to {}'.format(len(copied), backup_dir))
+    # Free space before writing. Unused files can fill the small flash.
+    remove_unused(board)
     copy_controller(board)
     remove_unused(board)
     read_back(board)

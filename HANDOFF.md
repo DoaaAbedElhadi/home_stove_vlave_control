@@ -12,8 +12,12 @@ The test script is `python3 scripts/run_unit_tests.py`.
 The copy script copies only these modules: `config.py`, `faucet.py`, `main.py`, `max6675.py`, `mode_switch.py`, `relay.py`, `temp_sens.py`, `tm1637.py`, `tmp_set.py`, `valve_rule.py`.
 It keeps `boot.py` and `set_temp.txt`.
 It removes unused files, including old `last_tmp.txt`, leftover FAT names, macOS sidecar files, and `.fseventsd`.
+It removes unused files before the copy, so the small flash has room.
+After each write it removes sidecar files. Those files are 4 KB each.
 It does not copy `README.md` or `__pycache__`.
 It does not copy `recovered-pyboard/`.
+
+A first clean copy filled the flash. `temp_sens.py` went empty, then `valve_rule.py` went empty. Unused files and sidecar files were removed. Those two files were restored from the repo. Read-back hashes then matched. The board kept only the needed files. Free space after that restore: 38 KiB.
 
 Board copy notes for this clean copy come after merge.
 
