@@ -17,6 +17,8 @@ Fix:
 
 The earlier thread-restart fix stays. Pins stay the same.
 
+Board copy on 2026-12-31 after merge `40aa3f80af35f6df5654549648b9ad6be4a6f12b`. Backup: `recovered-pyboard/before-conversion-wait-copy/`. Soft reboot 03:41:08 IST. From 03:42:54 to 03:43:30 IST, sensor 1 arrays mixed 28, 29, and 30, and sensor 2 arrays mixed 27, 28, and 29. The sample arrays changed. `main.py` was left running.
+
 Live check on 2026-12-31: after Ctrl-C killed a `_read` thread, `main.py` kept printing sensor 1 = 25 and sensor 2 = 24 with the same 30 sample values. An earlier freeze at 17 and 16 had the same frozen sample arrays. On that freeze, the first Ctrl-C hit `main.py` and did not show a `_read` traceback.
 
 The log does not show why the threads first stopped during the 17/16 freeze. One shown way a thread can stop: `KeyboardInterrupt` is not caught by `except Exception`, so the thread dies and `main.py` continues.
