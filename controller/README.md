@@ -13,8 +13,8 @@ This folder is the working code for the stove valve controller.
 - `temp_sens.py`: live sensor reads use `max6675.py`. Display pins stay the same. No old FACTOR/FIX correction. If the sample thread stops, `get_temp` restarts it and reads in the main loop. Each read waits 250 ms after CS goes high, so the MAX6675 can finish a new conversion. The display shows the latest valid sample. It does not wait for a 30-sample average.
 - `config.py`: recovered values, plus `open_travel_time` and `close_travel_time`.
 - `main.py`: shows both sensor displays on start. Uses `valve_rule.py`.
-- `faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`. Target stays between 0 and full travel. Target 0 keeps closing with no time limit. Target full travel keeps opening with no time limit. Those end drives do not block the main loop. Middle positions use timed steps, then both relays off, then a 3 second hold.
-- `relay.py`: copy of the recovered module. Relays on `X12` and `X11` are active-low. Close: both on. Open: `X12` on and `X11` off. Hold: both off.
+- `faucet.py`: open uses `open_travel_time`, close uses `close_travel_time`. Target stays between 0 and full travel. Target 0 keeps both relays on. Target full travel opens for the remaining travel, then both relays off. Middle positions use timed steps, then both relays off, then a 3 second hold.
+- `relay.py`: copy of the recovered module. Relays on `X12` and `X11` are active-low. Close: both on. Open: `X12` on and `X11` off. Hold: both off. Valve 0%: both on. Valve 100%: both off.
 - `tm1637.py`: working display driver. `show()` writes all 4 digits. It does not blank first, so the displays stay steady.
 
 ## Pins used by `tmp_set.py`
