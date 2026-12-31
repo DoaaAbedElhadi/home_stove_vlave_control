@@ -4,6 +4,34 @@ The controller is treated as standalone for now. It does not need the iMac. iPad
 
 ## What changed in this step
 
+Doaa identified the relays. With `X12` on and `X11` off, relay 1 was on and relay 2 was off.
+
+- Relay 1 is `X12`.
+- Relay 2 is `X11`.
+
+Her wiring, now tied to those relays:
+
+- Relay 1 / `X12` goes to L1.
+- Relay 2 / `X11` goes to the switched control.
+- N is connected directly.
+
+Both relays stay active-low. On means the pin is 0. Off means the pin is 1.
+
+This step records the names and the wiring. It does not change board code. Lower limit stays 40. High limit stays 99.
+
+Pins stay the same:
+
+- Relays: relay 1 `X12`, relay 2 `X11`. Both active-low.
+- Sensor 1: chip select `X5`, SO `X7`, SCK `X6`, SPI(1). Display CLK `Y1`, DIO `Y2`.
+- Sensor 2: chip select `Y5`, SO `Y7`, SCK `Y6`, SPI(2). Display CLK `X9`, DIO `X10`.
+- Set display: clock `Y3`, data `Y4`.
+- Mode: `X1`.
+- Plus button: `Y12` and `5V`. Minus button: `Y11` and `5V`.
+
+How to test: set `X12` on and `X11` off. Relay 1 should be on. Relay 2 should be off. Then restart `main.py`. Run `python3 scripts/check_board_limits.py LOG_PATH`. The board config should show lower limit 40 and high limit 99. `main.py` should be running. This is not a calibration. Doaa can take the board after that check.
+
+Earlier lower-limit notes stay below.
+
 Doaa asked to set the lower limit to 40. She will take the board to run with the system.
 
 Working `controller/config.py` now uses lower limit 40. High limit stays 99. Set temperature stays between 40 and 99. Default set temperature stays 75.
@@ -428,7 +456,8 @@ Still in `recovered-pyboard/`:
 - Display 3: clock `Y3`, data `Y4`. Top, green, set temperature and mode.
 - Displays use TM1637 clock and data, not SPI.
 - Plus button: `Y12` and `5V`. Minus button: `Y11` and `5V`.
-- Faucet relays: `X12` and `X11`. Both active-low.
+- Faucet relays: relay 1 `X12`, relay 2 `X11`. Both active-low.
+- Relay 1 / `X12` goes to L1. Relay 2 / `X11` goes to the switched control. N is connected directly.
 - Close: both relays on. Open: `X12` on and `X11` off. Hold: both relays off.
 - Valve 0%: both relays on. Valve 100%: both relays off.
 - Travel times in working config: `open_travel_time` 105, `close_travel_time` 105.
