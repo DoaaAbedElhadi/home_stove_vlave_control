@@ -129,7 +129,8 @@ class BenchRelayTest(unittest.TestCase):
         self.assertIn('read_bench_steps()', source)
         self.assertIn('if bench is not None:', source)
         self.assertIn('Do not rewrite the file while running.', source)
-        self.assertIn('bench_step_started', source)
+        self.assertIn('bench_step_started_at', source)
+        self.assertIn('BENCH:', source)
 
     def test_tmp_set_reloads_set_temp_only_in_sim_mode(self):
         path = os.path.join(CONTROLLER, 'tmp_set.py')
@@ -145,6 +146,25 @@ class BenchRelayTest(unittest.TestCase):
         self.assertIn('soft reboot', source)
         self.assertIn('could not reach the pyboard REPL', source)
         self.assertIn('def case_done(', source)
+        self.assertIn('def hold_after_drive(', source)
+        close_then_hold = (
+            'SIM: 8\nSET: 40\n[MAIN]:NEW=>0\n'
+            'Pin(Pin.cpu.C5, mode=Pin.OUT): activate, set to 0\n'
+            'Pin(Pin.cpu.C4, mode=Pin.OUT): activate, set to 0\n'
+        )
+        middle_start = close_then_hold + (
+            'SIM: 25\nSET: 40\n[MAIN]:NEW=>52.5\n'
+            'Pin(Pin.cpu.C5, mode=Pin.OUT): deactivate, set to 1\n'
+            'Pin(Pin.cpu.C4, mode=Pin.OUT): deactivate, set to 1\n'
+            'Pin(Pin.cpu.C4, mode=Pin.OUT): deactivate, set to 1\n'
+            'Pin(Pin.cpu.C5, mode=Pin.OUT): activate, set to 0\n'
+        )
+        middle_hold = middle_start + (
+            'Pin(Pin.cpu.C5, mode=Pin.OUT): deactivate, set to 1\n'
+            'Pin(Pin.cpu.C4, mode=Pin.OUT): deactivate, set to 1\n'
+        )
+        self.assertFalse(bench.case_done(middle_start, bench.CASES[1]))
+        self.assertTrue(bench.case_done(middle_hold, bench.CASES[1]))
         self.assertNotIn("'NEW=>' in t or 'SIM:' in t", source)
 
 

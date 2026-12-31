@@ -15,6 +15,7 @@
 # uses that fake temperature so a bench test can drive the relays.
 
 from time import sleep
+from time import time as wall_time
 from temp_sens import SENSOR
 from temp_sens import DISPLAY
 from tmp_set import TMPSET
@@ -99,6 +100,7 @@ class Main():
         self.bench_close_loops = 0
         # True after this step has started a drive or a hold.
         self.bench_step_started = False
+        self.bench_step_started_at = None
 
     def _bench_step(self):
         if not self.bench_steps:
@@ -114,21 +116,21 @@ class Main():
             return
         if self.bench_index >= len(self.bench_steps) - 1:
             return
+        now = wall_time()
+        if self.bench_step_started_at is None:
+            self.bench_step_started_at = now
+        elapsed = now - self.bench_step_started_at
+        print('BENCH: {}'.format(self.bench_index))
         if target == 0:
-            self.bench_close_loops += 1
-            if self.bench_close_loops >= 5:
+            # Close stays a few seconds, then the next fake read.
+            if elapsed >= 5:
                 self.bench_index += 1
-                self.bench_close_loops = 0
-                self.bench_step_started = False
+                self.bench_step_started_at = None
             return
-        self.bench_close_loops = 0
-        if self.fau.end_drive is not None or self.fau._is_holding():
-            self.bench_step_started = True
-            return
-        # Advance only once, after this step has moved and then gone idle.
-        if self.bench_step_started:
+        # Middle or full: wait for the step and the 3 s hold, then go idle.
+        if elapsed >= 60 and self.fau.end_drive is None and not self.fau._is_holding():
             self.bench_index += 1
-            self.bench_step_started = False
+            self.bench_step_started_at = None
 
     def _read_mode(self):
         # Sample a few times. Mixed samples mean the middle position.
