@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 # Fixed script: back up pyboard files, then copy controller code.
+# Copy only the working controller modules.
+# Keep boot.py and set_temp.txt.
+# Remove unused files so the small pyboard flash stays clean.
 # Does not format the board. Does not copy recovered-pyboard/.
+# Does not copy README.md or __pycache__.
 
 import hashlib
 import os
 import shutil
 import sys
 
-BOARD = '/Volumes/PYBOARD'
+BOARD = os.environ.get('PYBOARD_VOLUME', '/Volumes/PYBOARD')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTROLLER = os.path.join(ROOT, 'controller')
 FILES = [
@@ -22,6 +26,11 @@ FILES = [
     'tmp_set.py',
     'valve_rule.py',
 ]
+# boot.py starts the board. set_temp.txt holds the saved set temperature.
+KEEP = FILES + [
+    'boot.py',
+    'set_temp.txt',
+]
 
 
 def sha256(path):
@@ -32,14 +41,16 @@ def sha256(path):
     return digest.hexdigest()
 
 
-def backup(backup_dir):
-    if not os.path.isdir(BOARD):
-        raise SystemExit('pyboard volume is not mounted at ' + BOARD)
+def backup(backup_dir, board=None):
+    if board is None:
+        board = BOARD
+    if not os.path.isdir(board):
+        raise SystemExit('pyboard volume is not mounted at ' + board)
     os.makedirs(backup_dir, exist_ok=True)
-    names = os.listdir(BOARD)
+    names = os.listdir(board)
     copied = []
     for name in names:
-        src = os.path.join(BOARD, name)
+        src = os.path.join(board, name)
         if not os.path.isfile(src):
             continue
         if name.startswith('._'):
@@ -56,25 +67,39 @@ def backup(backup_dir):
     return copied
 
 
-def remove_sidecars():
-    if not os.path.isdir(BOARD):
-        return
-    for name in os.listdir(BOARD):
-        if name.startswith('._'):
-            path = os.path.join(BOARD, name)
-            try:
+def remove_unused(board=None):
+    # Keep only the controller modules, boot.py, and set_temp.txt.
+    if board is None:
+        board = BOARD
+    if not os.path.isdir(board):
+        return []
+    removed = []
+    for name in sorted(os.listdir(board)):
+        path = os.path.join(board, name)
+        if name in KEEP:
+            continue
+        try:
+            if os.path.isdir(path) and not os.path.islink(path):
+                shutil.rmtree(path)
+            else:
                 os.remove(path)
-            except OSError:
-                pass
+        except OSError as err:
+            print('skip unused {}: {}'.format(name, err))
+            continue
+        removed.append(name)
+        print('removed unused {}'.format(name))
+    return removed
 
 
-def copy_controller():
+def copy_controller(board=None):
     # Write bytes only. Do not copy macOS xattrs. Those become 4 KB
     # sidecar files and can fill the small pyboard flash.
+    if board is None:
+        board = BOARD
     os.environ['COPYFILE_DISABLE'] = '1'
     for name in FILES:
         src = os.path.join(CONTROLLER, name)
-        dst = os.path.join(BOARD, name)
+        dst = os.path.join(board, name)
         data = open(src, 'rb').read()
         if os.path.exists(dst):
             os.remove(dst)
@@ -83,27 +108,41 @@ def copy_controller():
         handle.flush()
         os.fsync(handle.fileno())
         handle.close()
-        remove_sidecars()
         if sha256(src) != sha256(dst):
             raise SystemExit('copy hash mismatch: ' + name)
         print('copied {} {}'.format(name, sha256(src)))
 
 
+def read_back(board=None):
+    if board is None:
+        board = BOARD
+    for name in FILES:
+        src = os.path.join(CONTROLLER, name)
+        dst = os.path.join(board, name)
+        if sha256(src) != sha256(dst):
+            raise SystemExit('read-back mismatch: ' + name)
+    leftover = [name for name in os.listdir(board) if name not in KEEP]
+    if leftover:
+        raise SystemExit('unused files remain: ' + ', '.join(sorted(leftover)))
+    print('read-back matched controller files')
+    print('board kept only needed files')
+
+
+def copy_to_board(backup_dir, board=None):
+    if board is None:
+        board = BOARD
+    copied = backup(backup_dir, board)
+    print('backed up {} files to {}'.format(len(copied), backup_dir))
+    copy_controller(board)
+    remove_unused(board)
+    read_back(board)
+    return 0
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit('usage: copy_controller_to_pyboard.py BACKUP_DIR')
-    backup_dir = sys.argv[1]
-    copied = backup(backup_dir)
-    print('backed up {} files to {}'.format(len(copied), backup_dir))
-    copy_controller()
-    remove_sidecars()
-    for name in FILES:
-        src = os.path.join(CONTROLLER, name)
-        dst = os.path.join(BOARD, name)
-        if sha256(src) != sha256(dst):
-            raise SystemExit('read-back mismatch: ' + name)
-    print('read-back matched controller files')
-    return 0
+    return copy_to_board(sys.argv[1])
 
 
 if __name__ == '__main__':
