@@ -107,35 +107,31 @@ def restore_main():
     return read_bytes('main.py') == good
 
 
-def refuse_main():
-    # Do not run a short main.py.
-    print('BOOT: refuse short main.py')
-    pyb.main(REFUSE_MAIN)
-
-
 def guard_main():
+    # Return True when boot.py must refuse to start a short main.py.
     data = read_bytes('main.py')
     if data is None:
         # USB read error, or a missing file that boot.py cannot judge.
-        return
+        return False
     if is_complete(data):
         save_good_copy(data)
-        return
+        return False
     print('BOOT: main.py cut')
     restored = False
     if not usb_host_connected():
         restored = restore_main()
         if restored:
             print('BOOT: main.py restored')
-    if not restored:
-        refuse_main()
+    if restored:
+        return False
+    print('BOOT: refuse short main.py')
+    return True
 
 
-guard_main()
-
-# Default script after boot.py. If this is not called, main.py still runs.
-# refuse_main() already set a different name. Do not override that.
-if pyb.main() != REFUSE_MAIN:
+# This firmware needs the file name. pyb.main() with no name is an error.
+if guard_main():
+    pyb.main(REFUSE_MAIN)
+else:
     pyb.main('main.py')
 
 # Keep USB serial + USB drive. Do not use VCP+HID: that mode hides the drive.
