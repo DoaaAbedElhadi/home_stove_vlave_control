@@ -177,6 +177,11 @@ class Main():
             print('')
 
             usr_tmp = self.tmp_set.get_temp()
+            # get_temp can reload set_temp.txt. The bench sequence set point must win.
+            if bench is not None and bench[1] is not None:
+                usr_tmp = bench[1]
+                self.tmp_set.control.set_temp = usr_tmp
+                self.tmp_set.control.show_temp()
             print('SET: {}'.format(usr_tmp))
             new_position = self.calc(
                 usr_tmp,

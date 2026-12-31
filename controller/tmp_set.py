@@ -378,7 +378,7 @@ class TMPSET:
     def get_temp(self):
         # main.py calls this each loop. Poll here too, in case the thread is off.
         self.poll()
-        # During a bench test, pick up a new set point from set_temp.txt.
+        # Sim mode can reload set_temp.txt. The bench sequence still wins in main.py.
         if self._sim_mode():
             self.control.reload_from_file()
         return self.control.set_temp
