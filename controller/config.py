@@ -46,7 +46,11 @@ config.tmp_set['display_dio'] = 'Y4'
 config['temp_sens'] = Config()
 config.temp_sens['fault_data'] = -254
 config.temp_sens['len_array'] = 30
-config.temp_sens['sample_interval'] = config.main.loop_delay / config.temp_sens.len_array
+# MAX6675 conversion takes up to 220 ms. 250 ms leaves a margin.
+# The old value was loop_delay / len_array = 1/30 s. That was too fast:
+# CS went low again before the chip finished a new conversion, so
+# every read returned the same word.
+config.temp_sens['sample_interval'] = 0.25
 config.temp_sens['fault_data_str'] = '----'
 
 config['calc'] = Config()

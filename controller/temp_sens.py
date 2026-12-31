@@ -21,6 +21,11 @@
 # Sample reads run in a thread. If that thread stops, get_temp
 # restarts it and also reads in the main loop, so the last
 # temperature cannot stay frozen.
+# MAX6675 starts a new conversion when CS goes high.
+# Datasheet conversion time is 0.17 s typical, 0.22 s max.
+# A new SPI read before that returns the previous conversion.
+# Tests set CONVERSION_WAIT_MS to 0 so they stay fast.
+CONVERSION_WAIT_MS = 250
 
 from config import config
 from max6675 import OpenThermocoupleError, decode_bytes
@@ -144,6 +149,7 @@ class SENSOR:
         self.temp_samples = []
         self.temp = config.temp_sens.fault_data
         self._last_read_ms = None
+        self._last_cs_high_ms = None
         self._thread_running = False
 
         if start_thread is None:
@@ -181,15 +187,29 @@ class SENSOR:
             return ticks_diff(now_ms, then_ms)
         return now_ms - then_ms
 
+    def _wait_for_conversion(self):
+        # Keep CS high long enough for the MAX6675 to finish a conversion.
+        if CONVERSION_WAIT_MS <= 0:
+            return
+        if self._last_cs_high_ms is None:
+            return
+        remain_ms = CONVERSION_WAIT_MS - self._ms_since(self._last_cs_high_ms)
+        if remain_ms > 0:
+            sleep(remain_ms / 1000.0)
+
     def read_once(self):
         # Same SPI read as the recovered loop: CS low, 4 bytes, CS high.
+        # Wait first so this read is a new conversion, not the old word.
+        self._wait_for_conversion()
         data = bytearray(4)
         self.cs.low()
         self.spi.readinto(data)
         self.cs.high()
         temp = self.temp_c(data)
         self.temp_add(temp)
-        self._last_read_ms = self._now_ms()
+        now_ms = self._now_ms()
+        self._last_read_ms = now_ms
+        self._last_cs_high_ms = now_ms
         return temp
 
     def start_read_thread(self):

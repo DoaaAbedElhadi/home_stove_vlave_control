@@ -32,6 +32,7 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(config.tmp_set.sample_interval, 0.2)
         self.assertEqual(config.temp_sens.fault_data, -254)
         self.assertEqual(config.temp_sens.len_array, 30)
+        self.assertEqual(config.temp_sens.sample_interval, 0.25)
         self.assertEqual(config.temp_sens.fault_data_str, '----')
         self.assertEqual(config.calc.upper_temp_delta, 5)
         self.assertEqual(config.calc.lower_temp_delta, 0)

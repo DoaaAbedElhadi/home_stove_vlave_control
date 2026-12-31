@@ -13,8 +13,12 @@ if TESTS not in sys.path:
     sys.path.insert(0, TESTS)
 
 from fakes import FakeCs, FakeSpi, FakeTempDisplay
+import temp_sens
 from temp_sens import DISPLAY, SENSOR
 from config import config
+
+# Computer tests do not wait for a real MAX6675 conversion.
+temp_sens.CONVERSION_WAIT_MS = 0
 
 TEMP_SENS_PATH = os.path.join(CONTROLLER, 'temp_sens.py')
 
@@ -144,6 +148,25 @@ class TempSensDecodeTest(unittest.TestCase):
         self.assertFalse(sensor._thread_running)
         self.assertEqual(sensor.temp, 25)
 
+    def test_read_once_waits_for_max6675_conversion(self):
+        sleeps = []
+        original_sleep = temp_sens.sleep
+        original_wait = temp_sens.CONVERSION_WAIT_MS
+        temp_sens.CONVERSION_WAIT_MS = 250
+        temp_sens.sleep = lambda seconds: sleeps.append(seconds)
+        try:
+            sensor, _display = make_sensor([0x03, 0x20, 0x00, 0x00])
+            sensor.read_once()
+            sensor.read_once()
+        finally:
+            temp_sens.sleep = original_sleep
+            temp_sens.CONVERSION_WAIT_MS = original_wait
+        self.assertTrue(sleeps)
+        self.assertGreaterEqual(max(sleeps), 0.22)
+
+    def test_sample_interval_is_at_least_conversion_time(self):
+        self.assertGreaterEqual(config.temp_sens.sample_interval, 0.22)
+
 
 class TempSensSourceTest(unittest.TestCase):
     def read_source(self):
@@ -185,6 +208,8 @@ class TempSensSourceTest(unittest.TestCase):
         self.assertIn('self.ensure_reads()', source)
         self.assertIn('read thread stopped, restarting', source)
         self.assertIn('self._thread_running = False', source)
+        self.assertIn('CONVERSION_WAIT_MS', source)
+        self.assertIn('_wait_for_conversion', source)
 
 
 class TempSensDisplayStartTest(unittest.TestCase):
