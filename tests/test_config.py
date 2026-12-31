@@ -49,7 +49,7 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(config.log.file, 'log.txt')
         self.assertEqual(config.log.flash_dir, '/flash')
         self.assertEqual(config.log.max_bytes, 4096)
-        self.assertEqual(config.log.reserve_bytes, 8192)
+        self.assertEqual(config.log.reserve_bytes, 4096)
         self.assertEqual(config.log.interval_s, 60)
         self.assertGreaterEqual(config.log.interval_s, 30)
         self.assertLessEqual(config.log.max_bytes, 4096)

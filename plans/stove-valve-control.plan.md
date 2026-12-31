@@ -57,7 +57,7 @@ Current status:
 - After the LED lamp test with USB disconnected, `boot.py` was good. `main.py` was truncated to 5120 bytes. That size is 10 flash blocks. The short file was a prefix of the full file. The exact event is still not proven.
 - A later copy with no free space left `main.py` at 0 bytes. Copy now checks free space before a write. It does not remove the old file first.
 - On boot, `boot.py` restores a short `main.py` from `main.ok` when a computer is not using USB serial. USB power alone still allows that restore. If a computer is using USB serial, it refuses to run the short file.
-- The board writes `/flash/log.txt` on pyboard flash. The live log is not stored on the iMac. The file is capped at 4096 bytes. It saves only new lines and errors, drops old lines, and compresses only when that saves space. This board firmware cannot compress. It logs set temperature, both sensors, target, and relay states when a value changes, or every 60 s.
+- The board writes `/flash/log.txt` on pyboard flash. The live log is not stored on the iMac. The file is capped at 4096 bytes. It saves only new lines and errors, drops old lines, and compresses only when that saves space. This board firmware cannot compress. It logs set temperature, both sensors, target, and relay states when a value changes, or every 60 s. After `main.ok`, the log keeps 4096 free bytes so a write can still happen.
 - On start, the log also writes `boot.py` and `main.py` sizes. A file check matters then.
 - Measure free space with `python3 scripts/check_board_space.py LOG_PATH`.
 - Read the log with `python3 scripts/read_board_log.py`.

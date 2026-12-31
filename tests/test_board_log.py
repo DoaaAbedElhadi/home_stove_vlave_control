@@ -141,6 +141,7 @@ class BoardLogTest(unittest.TestCase):
         self.assertIn('Save only new log lines and errors', text)
         self.assertIn('Compress the stored log only when that saves space', text)
         self.assertIn('Keep a free-space reserve', text)
+        self.assertIn('The reserve must leave room for a log write after main.ok is on the board.', text)
 
     def test_default_log_path_stays_off_the_imac_live_run(self):
         path = board_log_path()

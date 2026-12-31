@@ -7,6 +7,7 @@
 # Do not write every main loop. That would fill the small flash.
 # Cap the file at max_bytes. Drop the oldest lines when it is full.
 # Keep a free-space reserve so the log cannot fill the flash.
+# The reserve must leave room for a log write after main.ok is on the board.
 # Compress the stored log only when that saves space.
 # This pyboard firmware can unpack zlib. It cannot compress.
 # On start, log boot.py and main.py sizes. A file check matters then.
