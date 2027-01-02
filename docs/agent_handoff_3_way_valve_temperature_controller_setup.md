@@ -1,5 +1,7 @@
 # Agent Handoff: 3-Way Valve & Temperature Controller Setup
 
+> **Correction, 2027-01-02:** The relay REX-C100 fits this valve for on/off control. Use F (heat) action: relay on when cold (valve closes), off when hot (valve opens). Keep L1 powered on terminal 2 and feed live through the REX relay to terminal 3. Set P = 0. The `Start > Stop` check in section 4 is cooling action and is wrong for this wiring. For an XH-W3001/W3002, start must be below stop. See `HANDOFF.md`.
+
 ## 1. Original Goal & Desired Logic
 - **Objective:** Control a 3-way valve using temperature thresholds $T_H$ and $T_L$ (with $T_H > T_L$):
   - At or above $T_H$: open / cut off current.

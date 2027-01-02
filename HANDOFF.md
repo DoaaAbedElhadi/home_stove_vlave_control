@@ -2,6 +2,19 @@
 
 The controller is treated as standalone for now. It does not need the iMac. iPad control was not added.
 
+## REX-C100 fit check
+
+Date: 2027-01-02. Docs only. No code or board change. The unit has not been tested.
+
+- **Result:** Keep the relay REX-C100 order (https://www.aliexpress.com/item/3256808474054510.html). It fits for fully open and fully closed control. It cannot hold middle positions or read two probes. The exact model code is not confirmed. Cancel only if the order shows SSR (V), 24 V, or D.
+- **Action:** Use F (heat). Cold: relay on, valve closes. Hot: relay off, valve opens. Earlier advice to use D (cool) was backwards.
+- **Wiring (for an electrician):** N stays on terminal 1. L1 on terminal 2 stays powered all the time. Feed live through the REX relay to the switched wire on terminal 3. The relay is a dry contact. Follow the terminal numbers on the unit.
+- **Pins:** No pyboard pins. This wiring replaces the X12 (L1) and X11 (switched wire) relays.
+- **Settings:** P = 0 for on/off. oH is the gap. Suggested start: about 10 C, with the valve opening near 55 to 60 C.
+- **Probe:** Reuse the installed K sensor 1. The included probe does not fit the 3/4 inch socket. Check that the tip is insulated from the body.
+- **Safety:** Use a closed box and a small fuse. A separate normally closed limit thermostat in series with the switched wire is strongly advised. In a full power cut the valve stays where it is.
+- **How to test:** Warm and cool the probe and note both switch points. Unplug one probe wire: the relay must turn off. Check that the valve opens when hot and closes when cold.
+
 ## Current status
 
 Date: 2026-12-31.
