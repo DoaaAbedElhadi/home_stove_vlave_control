@@ -2,6 +2,18 @@
 
 The controller is treated as standalone for now. It does not need the iMac. iPad control was not added.
 
+## Tank in the water path and wood temperatures
+
+Date: 2027-01-02. Docs only. No code or board change. Temperatures are estimates.
+
+- **Layout fix:** Doaa said water goes from the coil to the 80 L tank, then to the floor. It is not known whether the bypass T joins before or after the tank.
+- **Estimate:** Wood puts about 2.5 kW (1.5 to 4) into the water. Floor supply averages about 25 to 30 C if all 200 sqm are open.
+- **Tank mixing:** 10 L at 75 C raises a fully mixed 80 L tank at 25 C by about 5.6 C. At 65 C it is about 4.4 C. Poor mixing can pass hotter water.
+- **Settings:** Doaa proposed a sensor at the top of the coil, open at 75 C, close at 45 C. Advised start: open near 65 C, close at 45 C (oH about 20 C). This replaces the 55 to 60 C start below.
+- **Limits:** Floor supply 50 C or less, 60 C outer limit. Coil below about 80 C. Backup limit thermostat about 75 to 80 C.
+- **Pins:** No pyboard pins. Same REX wiring as below.
+- **How to test:** On the bench, confirm the valve opens near 65 C and closes near 45 C. On the first fire, time the rise and check the floor supply after the tank. Lower the opening point if it passes 50 C.
+
 ## REX-C100 fit check
 
 Date: 2027-01-02. Docs only. No code or board change. The unit has not been tested.
